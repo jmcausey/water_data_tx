@@ -113,6 +113,12 @@ is an instantaneous/current-data endpoint; historical depth depends on how
 frequently the collector is run. Run the included hourly scheduler to build a
 long-term local history.
 
+# One optional consideration: By default, a systemd user service runs while you're logged in. 
+# If you want collection to continue even after logging out, run:
+```
+sudo loginctl enable-linger "$USER"
+```
+
 ## Data source
 
 `https://www.waterdatafortexas.org/reservoirs/api/instantaneous`
@@ -120,3 +126,4 @@ long-term local history.
 The source API may change its schema or availability. The complete GeoJSON
 properties object is retained in each observation to preserve fields beyond
 the numeric columns exposed by the CLI.
+
