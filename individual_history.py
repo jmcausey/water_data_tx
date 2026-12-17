@@ -13,6 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from texas_reservoirs import DEFAULT_DB, USER_AGENT, connect_db
+from reservoir_catalog import sync_catalog
 
 BASE_URL = "https://www.waterdatafortexas.org/reservoirs/individual"
 DATASETS = {
@@ -307,6 +308,14 @@ def main() -> int:
             if not rows:
                 print("No daily observations stored yet.")
             return 0
+
+        # Refresh catalog metadata independently before resolving or enumerating lakes.
+        try:
+            added, updated = sync_catalog(db, args.timeout)
+            print(f"Reservoir catalog: {added} added; {updated} updated.")
+        except (RuntimeError, sqlite3.Error, ValueError) as exc:
+            print(f"Reservoir catalog refresh failed: {exc}", file=sys.stderr)
+            return 1
 
         dataset = (
             "period-of-record" if args.period_of_record else
