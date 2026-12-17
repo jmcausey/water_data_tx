@@ -267,10 +267,47 @@ def main() -> int:
     period.add_argument("--one-year", action="store_true")
     period.add_argument("--30-day", action="store_true")
     imp.add_argument("--timeout", type=int, default=60)
+
+    history = sub.add_parser("history", help="show stored daily observations for one reservoir")
+    history.add_argument("--reservoir", required=True, help="TWDB URL slug")
+    history.add_argument("--limit", type=int, default=30)
+
     args = parser.parse_args()
 
     with connect_db(args.db) as db:
         ensure_schema(db)
+        if args.command == "history":
+            reservoir = db.execute(
+                """SELECT reservoir_id, source_name FROM reservoirs
+                   WHERE lower(lake_url_name)=lower(?)""",
+                (args.reservoir,),
+            ).fetchone()
+            if not reservoir:
+                print(f"Reservoir slug not found: {args.reservoir!r}", file=sys.stderr)
+                return 1
+            rows = db.execute(
+                """SELECT observation_date, water_level_feet, surface_area_acres,
+                          reservoir_storage_acre_feet, conservation_storage_acre_feet,
+                          percent_full
+                   FROM reservoir_daily_observations
+                   WHERE reservoir_id=? ORDER BY observation_date DESC LIMIT ?""",
+                (reservoir["reservoir_id"], max(1, args.limit)),
+            ).fetchall()
+            print(f"{reservoir['source_name']} daily history (newest first)")
+            print("Date        Level(ft)  Area(ac)  Storage(ac-ft)  Conservation(ac-ft)  Full(%)")
+            for row in rows:
+                print(
+                    f"{row['observation_date']}  "
+                    f"{row['water_level_feet'] if row['water_level_feet'] is not None else '-':>9}  "
+                    f"{row['surface_area_acres'] if row['surface_area_acres'] is not None else '-':>8}  "
+                    f"{row['reservoir_storage_acre_feet'] if row['reservoir_storage_acre_feet'] is not None else '-':>14}  "
+                    f"{row['conservation_storage_acre_feet'] if row['conservation_storage_acre_feet'] is not None else '-':>19}  "
+                    f"{row['percent_full'] if row['percent_full'] is not None else '-':>7}"
+                )
+            if not rows:
+                print("No daily observations stored yet.")
+            return 0
+
         dataset = (
             "period-of-record" if args.period_of_record else
             "one-year" if args.one_year else "30-day"
