@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Import individual-reservoir daily history from Water Data for Texas."""
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import sqlite3
+import sys
+from datetime import date, datetime, timezone
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from texas_reservoirs import DEFAULT_DB, USER_AGENT, connect_db
+
+BASE_URL = "https://www.waterdatafortexas.org/reservoirs/individual"
+DATASETS = {
+    "period-of-record": ".csv",
+    "one-year": "-1year.csv",
+    "30-day": "-30day.csv",
+}
+REQUIRED_COLUMNS = (
+    "date", "water_level", "surface_area", "reservoir_storage",
+    "conservation_storage", "percent_full", "conservation_capacity",
+    "dead_pool_capacity",
+)
+NUMERIC_COLUMNS = REQUIRED_COLUMNS[1:]
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS reservoir_daily_observations (
+    reservoir_id INTEGER NOT NULL REFERENCES reservoirs(reservoir_id) ON DELETE CASCADE,
+    observation_date TEXT NOT NULL,
+    water_level_feet REAL,
+    surface_area_acres REAL,
+    reservoir_storage_acre_feet REAL,
+    conservation_storage_acre_feet REAL,
+    percent_full REAL,
+    conservation_capacity_acre_feet REAL,
+    dead_pool_capacity_acre_feet REAL,
+    first_imported_at_utc TEXT NOT NULL,
+    last_fetched_at_utc TEXT NOT NULL,
+    last_source_dataset TEXT NOT NULL,
+    PRIMARY KEY (reservoir_id, observation_date)
+);
+CREATE INDEX IF NOT EXISTS idx_reservoir_daily_date
+    ON reservoir_daily_observations(observation_date DESC);
+CREATE INDEX IF NOT EXISTS idx_reservoir_daily_reservoir_date
+    ON reservoir_daily_observations(reservoir_id, observation_date DESC);
+CREATE TABLE IF NOT EXISTS reservoir_daily_import_runs (
+    import_id INTEGER PRIMARY KEY,
+    reservoir_id INTEGER NOT NULL REFERENCES reservoirs(reservoir_id) ON DELETE CASCADE,
+    started_at_utc TEXT NOT NULL,
+    completed_at_utc TEXT,
+    source_dataset TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    rows_read INTEGER NOT NULL DEFAULT 0,
+    rows_inserted INTEGER NOT NULL DEFAULT 0,
+    rows_updated INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL,
+    error TEXT
+);
+"""
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def ensure_schema(db: sqlite3.Connection) -> None:
+    db.executescript(SCHEMA)
+
+
+def source_url(slug: str, dataset: str) -> str:
+    if dataset not in DATASETS:
+        raise ValueError(f"Unknown dataset {dataset!r}; choose from {', '.join(DATASETS)}")
+    if not slug or "/" in slug or slug in {".", ".."}:
+        raise ValueError(f"Invalid reservoir slug: {slug!r}")
+    return f"{BASE_URL}/{slug}{DATASETS[dataset]}"
+
+
+def parse_rows(csv_text: str) -> list[dict[str, object]]:
+    csv_text = csv_text.lstrip("\ufeff")
+    lines = (
+        line for line in io.StringIO(csv_text)
+        if line.strip() and not line.lstrip().startswith("#")
+    )
+    reader = csv.DictReader(lines)
+    if not reader.fieldnames or not set(REQUIRED_COLUMNS).issubset(reader.fieldnames):
+        raise RuntimeError(
+            "Unexpected individual-reservoir CSV columns. Expected at least: "
+            + ", ".join(REQUIRED_COLUMNS)
+        )
+
+    parsed: list[dict[str, object]] = []
+    for line_number, row in enumerate(reader, start=2):
+        try:
+            day = date.fromisoformat((row.get("date") or "").strip()).isoformat()
+            values: dict[str, object] = {"observation_date": day}
+            for column in NUMERIC_COLUMNS:
+                raw = (row.get(column) or "").strip()
+                values[column] = None if raw == "" else float(raw)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise RuntimeError(
+                f"Invalid individual-reservoir CSV data near data row "
+                f"{line_number}: {row!r}"
+            ) from exc
+        parsed.append(values)
+    if not parsed:
+        raise RuntimeError("Individual-reservoir CSV contained no daily observations")
+    return parsed
+
+
+def import_csv_text(
+    db: sqlite3.Connection,
+    reservoir_id: int,
+    csv_text: str,
+    dataset: str,
+) -> tuple[int, int, int]:
+    if dataset not in DATASETS:
+        raise ValueError(f"Unknown dataset: {dataset}")
+    ensure_schema(db)
+    rows = parse_rows(csv_text)
+    fetched_at = utc_now()
+    inserted = updated = 0
+    columns = (
+        "water_level", "surface_area", "reservoir_storage",
+        "conservation_storage", "percent_full", "conservation_capacity",
+        "dead_pool_capacity",
+    )
+    db_columns = (
+        "water_level_feet", "surface_area_acres", "reservoir_storage_acre_feet",
+        "conservation_storage_acre_feet", "percent_full",
+        "conservation_capacity_acre_feet", "dead_pool_capacity_acre_feet",
+    )
+    insert_columns = (
+        "reservoir_id", "observation_date", *db_columns,
+        "first_imported_at_utc", "last_fetched_at_utc", "last_source_dataset",
+    )
+    placeholders = ", ".join("?" for _ in insert_columns)
+    update_assignments = ", ".join(
+        f"{column}=excluded.{column}" for column in db_columns
+    )
+    sql = (
+        f"INSERT INTO reservoir_daily_observations ({', '.join(insert_columns)}) "
+        f"VALUES ({placeholders}) ON CONFLICT(reservoir_id, observation_date) "
+        f"DO UPDATE SET {update_assignments}, "
+        "last_fetched_at_utc=excluded.last_fetched_at_utc, "
+        "last_source_dataset=excluded.last_source_dataset"
+    )
+    with db:
+        exists = db.execute(
+            "SELECT 1 FROM reservoirs WHERE reservoir_id=?", (reservoir_id,)
+        ).fetchone()
+        if not exists:
+            raise ValueError(f"Unknown reservoir_id: {reservoir_id}")
+        for row in rows:
+            old = db.execute(
+                """SELECT 1 FROM reservoir_daily_observations
+                   WHERE reservoir_id=? AND observation_date=?""",
+                (reservoir_id, row["observation_date"]),
+            ).fetchone()
+            db.execute(
+                sql,
+                (
+                    reservoir_id, row["observation_date"],
+                    *(row[column] for column in columns),
+                    fetched_at, fetched_at, dataset,
+                ),
+            )
+            if old:
+                updated += 1
+            else:
+                inserted += 1
+    return len(rows), inserted, updated
+
+
+def download_csv(slug: str, dataset: str, timeout: int = 60) -> str:
+    url = source_url(slug, dataset)
+    request = Request(url, headers={"Accept": "text/csv", "User-Agent": USER_AGENT})
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            return response.read().decode("utf-8-sig")
+    except (HTTPError, URLError, TimeoutError, UnicodeDecodeError) as exc:
+        raise RuntimeError(f"Unable to download {url}: {exc}") from exc
+
+
+def fetch_and_import_reservoir(
+    db: sqlite3.Connection,
+    reservoir_id: int,
+    slug: str,
+    dataset: str,
+    timeout: int = 60,
+) -> int:
+    ensure_schema(db)
+    url = source_url(slug, dataset)
+    started = utc_now()
+    cur = db.execute(
+        """INSERT INTO reservoir_daily_import_runs
+           (reservoir_id, started_at_utc, source_dataset, source_url, status)
+           VALUES (?, ?, ?, ?, 'running')""",
+        (reservoir_id, started, dataset, url),
+    )
+    import_id = cur.lastrowid
+    db.commit()
+    try:
+        text = download_csv(slug, dataset, timeout)
+        read, inserted, updated = import_csv_text(db, reservoir_id, text, dataset)
+        with db:
+            db.execute(
+                """UPDATE reservoir_daily_import_runs SET completed_at_utc=?,
+                   rows_read=?, rows_inserted=?, rows_updated=?, status='success'
+                   WHERE import_id=?""",
+                (utc_now(), read, inserted, updated, import_id),
+            )
+        print(
+            f"{slug}: {read} daily rows; {inserted} inserted; {updated} refreshed."
+        )
+        return 0
+    except Exception as exc:
+        with db:
+            db.execute(
+                """UPDATE reservoir_daily_import_runs SET completed_at_utc=?,
+                   status='error', error=? WHERE import_id=?""",
+                (utc_now(), str(exc), import_id),
+            )
+        print(f"{slug}: daily history import failed: {exc}", file=sys.stderr)
+        return 1
+
+
+def fetch_and_import_all(
+    db: sqlite3.Connection, dataset: str, timeout: int = 60
+) -> tuple[int, int]:
+    ensure_schema(db)
+    reservoirs = db.execute(
+        "SELECT reservoir_id, lake_url_name FROM reservoirs ORDER BY lake_url_name"
+    ).fetchall()
+    if not reservoirs:
+        print("No reservoirs found. Run 'python3 texas_reservoirs.py fetch' first.",
+              file=sys.stderr)
+        return 0, 1
+
+    succeeded = failed = 0
+    for reservoir in reservoirs:
+        result = fetch_and_import_reservoir(
+            db, reservoir["reservoir_id"], reservoir["lake_url_name"],
+            dataset, timeout,
+        )
+        if result == 0:
+            succeeded += 1
+        else:
+            failed += 1
+    print(f"Individual daily history: {succeeded} succeeded; {failed} failed.")
+    return succeeded, failed
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", type=Path, default=DEFAULT_DB)
+    sub = parser.add_subparsers(dest="command", required=True)
+    imp = sub.add_parser("import", help="download and import individual-lake daily history")
+    target = imp.add_mutually_exclusive_group(required=True)
+    target.add_argument("--all", action="store_true", help="import every known reservoir")
+    target.add_argument("--reservoir", help="import one reservoir by TWDB URL slug")
+    period = imp.add_mutually_exclusive_group(required=True)
+    period.add_argument("--period-of-record", action="store_true")
+    period.add_argument("--one-year", action="store_true")
+    period.add_argument("--30-day", action="store_true")
+    imp.add_argument("--timeout", type=int, default=60)
+    args = parser.parse_args()
+
+    with connect_db(args.db) as db:
+        ensure_schema(db)
+        dataset = (
+            "period-of-record" if args.period_of_record else
+            "one-year" if args.one_year else "30-day"
+        )
+        if args.all:
+            _, failed = fetch_and_import_all(db, dataset, args.timeout)
+            return 1 if failed else 0
+
+        reservoir = db.execute(
+            "SELECT reservoir_id, lake_url_name FROM reservoirs WHERE lower(lake_url_name)=lower(?)",
+            (args.reservoir,),
+        ).fetchone()
+        if not reservoir:
+            print(f"Reservoir slug not found: {args.reservoir!r}", file=sys.stderr)
+            return 1
+        return fetch_and_import_reservoir(
+            db, reservoir["reservoir_id"], reservoir["lake_url_name"],
+            dataset, args.timeout,
+        )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
