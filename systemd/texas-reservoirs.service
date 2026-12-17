@@ -1,0 +1,18 @@
+[Unit]
+Description=Texas reservoir data hourly collector
+Documentation=https://github.com/jmcausey/water_data_tx
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/dev/git/jmcausey/water_data_tx
+ExecStart=/usr/bin/python3 %h/dev/git/jmcausey/water_data_tx/scheduler.py
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=90
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=default.target
