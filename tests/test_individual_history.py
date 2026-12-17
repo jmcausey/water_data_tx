@@ -1,0 +1,103 @@
+"""Tests for individual-reservoir daily-history imports."""
+from __future__ import annotations
+
+import sqlite3
+import unittest
+
+from individual_history import import_csv_text, parse_rows, source_url
+from texas_reservoirs import SCHEMA as CORE_SCHEMA
+
+SAMPLE = """# TWDB daily average data
+# surface area may be unavailable on some days
+date,water_level,surface_area,reservoir_storage,conservation_storage,percent_full,conservation_capacity,dead_pool_capacity
+2026-12-07,83.03,,69568,69186,100.0,69186,73
+2026-12-08,83.01,10220.5,69400,69018,99.8,69186,73
+"""
+
+
+class IndividualParseTests(unittest.TestCase):
+    def test_parses_all_fields_and_blank_as_none(self) -> None:
+        rows = parse_rows(SAMPLE)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["observation_date"], "2026-12-07")
+        self.assertEqual(rows[0]["water_level"], 83.03)
+        self.assertIsNone(rows[0]["surface_area"])
+        self.assertEqual(rows[0]["reservoir_storage"], 69568.0)
+        self.assertEqual(rows[1]["surface_area"], 10220.5)
+
+    def test_accepts_bom(self) -> None:
+        self.assertEqual(parse_rows("\ufeff" + SAMPLE)[0]["observation_date"], "2026-12-07")
+
+    def test_rejects_unexpected_columns(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, "Unexpected individual-reservoir"):
+            parse_rows("date,storage\n2026-12-07,123\n")
+
+    def test_rejects_invalid_measurement(self) -> None:
+        invalid = SAMPLE.replace("83.03,,69568", "not-a-number,,69568")
+        with self.assertRaisesRegex(RuntimeError, "Invalid individual-reservoir"):
+            parse_rows(invalid)
+
+    def test_builds_dataset_urls(self) -> None:
+        self.assertEqual(
+            source_url("b-a-steinhagen", "30-day"),
+            "https://www.waterdatafortexas.org/reservoirs/individual/b-a-steinhagen-30day.csv",
+        )
+        self.assertTrue(source_url("amistad", "period-of-record").endswith("/amistad.csv"))
+        with self.assertRaises(ValueError):
+            source_url("../bad", "30-day")
+
+
+class IndividualImportTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.db = sqlite3.connect(":memory:")
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript(CORE_SCHEMA)
+        self.db.execute(
+            """INSERT INTO reservoirs (
+                source_name, lake_url_name, first_seen_utc, last_seen_utc
+            ) VALUES (?, ?, ?, ?)""",
+            ("B. A. Steinhagen Lake", "b-a-steinhagen", "2026-01-01", "2026-01-01"),
+        )
+        self.db.commit()
+        self.reservoir_id = self.db.execute(
+            "SELECT reservoir_id FROM reservoirs"
+        ).fetchone()["reservoir_id"]
+
+    def tearDown(self) -> None:
+        self.db.close()
+
+    def test_import_and_reimport_update_without_duplicates(self) -> None:
+        self.assertEqual(
+            import_csv_text(self.db, self.reservoir_id, SAMPLE, "30-day"),
+            (2, 2, 0),
+        )
+        first_imported = self.db.execute(
+            "SELECT first_imported_at_utc FROM reservoir_daily_observations "
+            "WHERE observation_date='2026-12-07'"
+        ).fetchone()["first_imported_at_utc"]
+
+        revised = SAMPLE.replace("69568", "69500")
+        self.assertEqual(
+            import_csv_text(self.db, self.reservoir_id, revised, "period-of-record"),
+            (2, 0, 2),
+        )
+        row = self.db.execute(
+            "SELECT * FROM reservoir_daily_observations "
+            "WHERE observation_date='2026-12-07'"
+        ).fetchone()
+        self.assertEqual(row["reservoir_storage_acre_feet"], 69500.0)
+        self.assertIsNone(row["surface_area_acres"])
+        self.assertEqual(row["last_source_dataset"], "period-of-record")
+        self.assertEqual(row["first_imported_at_utc"], first_imported)
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM reservoir_daily_observations").fetchone()[0],
+            2,
+        )
+
+    def test_unknown_reservoir_is_rejected(self) -> None:
+        with self.assertRaisesRegex(ValueError, "Unknown reservoir_id"):
+            import_csv_text(self.db, 9999, SAMPLE, "30-day")
+
+
+if __name__ == "__main__":
+    unittest.main()
