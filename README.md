@@ -99,6 +99,7 @@ To import a single reservoir, use its TWDB URL slug:
 ```bash
 python3 individual_history.py import --reservoir b-a-steinhagen --30-day
 python3 individual_history.py import --reservoir amistad --period-of-record
+python3 individual_history.py history --reservoir b-a-steinhagen --limit 30
 ```
 
 The importer associates data with the existing `reservoirs` row by its
