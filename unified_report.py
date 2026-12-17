@@ -26,13 +26,7 @@ def comparison_rows(
     end_date: str | None = None,
     limit: int | None = 30,
 ) -> tuple[str, list[sqlite3.Row]]:
-    reservoir = db.execute(
-        """SELECT reservoir_id, source_name, lake_url_name
-           FROM reservoirs WHERE lower(lake_url_name)=lower(?)""",
-        (reservoir_slug,),
-    ).fetchone()
-    if reservoir is None:
-        raise ValueError(f"Reservoir slug not found: {reservoir_slug!r}")
+    reservoir = resolve_reservoir(db, reservoir_slug)
 
     clauses = ["d.reservoir_id=?"]
     params: list[object] = [reservoir["reservoir_id"]]
@@ -126,17 +120,28 @@ def main() -> int:
                         help=f"SQLite database path (default: {DEFAULT_DB})")
     sub = parser.add_subparsers(dest="command", required=True)
     compare = sub.add_parser("compare", help="compare a lake's daily history with statewide trends")
-    compare.add_argument("reservoir", help="TWDB reservoir URL slug, e.g. amistad")
+    compare.add_argument("reservoir", help="lake name or TWDB URL slug, e.g. Cedar Creek Lake or amistad")
     compare.add_argument("--start", help="first date inclusive (YYYY-MM-DD)")
     compare.add_argument("--end", help="last date inclusive (YYYY-MM-DD)")
     compare.add_argument("--limit", type=int, default=30,
                          help="maximum daily rows (default: 30; use 0 for all dates in range)")
     compare.add_argument("--format", choices=("table", "csv"), default="table")
+    search = sub.add_parser("search", help="search the local reservoir catalog by partial name or slug")
+    search.add_argument("term", help="part of a lake name or TWDB URL slug")
     args = parser.parse_args()
 
     try:
         with connect_db(args.db) as db:
             ensure_schema(db)
+            if args.command == "search":
+                matches = search_reservoirs(db, args.term)
+                if not matches:
+                    print(f"No reservoirs match {args.term!r}. Run 'python3 texas_reservoirs.py fetch' to refresh the catalog.")
+                    return 1
+                print(f"{'Lake':32} {'TWDB slug':28} {'Full name'}")
+                for row in matches:
+                    print(f"{row['source_name'][:32]:32} {row['lake_url_name'][:28]:28} {row['lake_full_name'] or '-'}")
+                return 0
             if args.start:
                 date.fromisoformat(args.start)
             if args.end:
