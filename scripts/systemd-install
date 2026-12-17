@@ -1,0 +1,10 @@
+#!/bin/sh
+
+mkdir -p ~/.config/systemd/user
+
+cp ../systemd/texas-reservoirs.service \
+   ~/.config/systemd/user/
+
+systemctl --user daemon-reload
+
+systemctl --user enable --now texas-reservoirs.service
