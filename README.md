@@ -113,6 +113,41 @@ The all-reservoir command makes one HTTP request per reservoir and continues
 after individual failures. Run the period-of-record import manually for the
 initial backfill; the scheduler refreshes only the smaller rolling 30-day file.
 
+## Unified lake and statewide reporting
+
+Once both daily datasets have been imported, compare an individual lake's
+storage and water level with statewide storage and percent-full trends:
+
+```bash
+python3 unified_report.py compare amistad
+python3 unified_report.py compare b-a-steinhagen --limit 90
+python3 unified_report.py compare amistad --start 2025-01-01 --end 2025-12-31
+```
+
+The report joins lake and statewide observations on calendar date. It displays
+lake water level, lake storage and percent full alongside statewide storage
+and percent full, plus the lake's storage as a percentage of statewide
+reservoir storage. That last figure is a simple scale comparison, not a
+separate TWDB metric. Missing statewide dates remain visible as blank values
+rather than being silently dropped.
+
+The default is the latest 30 dates available for that lake. Use
+`--limit 0` to include every date in the requested range. For scripting or
+spreadsheet work, select CSV output:
+
+```bash
+python3 unified_report.py compare amistad --start 2020-01-01 --limit 0 --format csv
+```
+
+The report reads the local database only; it does not download data. Import
+the statewide and individual-lake period-of-record datasets first for the
+longest comparison:
+
+```bash
+python3 statewide_history.py import --period-of-record
+python3 individual_history.py import --reservoir amistad --period-of-record
+```
+
 ## Automated tests
 
 Run the standard-library test suite from the repository root:
