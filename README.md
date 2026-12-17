@@ -39,6 +39,46 @@ python3 texas_reservoirs.py show amistad
 python3 texas_reservoirs.py history amistad --limit 50
 ```
 
+## Daily statewide history
+
+The statewide CSV files contain **aggregate daily data for Texas**, not
+individual-lake records. They provide five fields:
+
+- `date`
+- `reservoir_storage` (acre-feet)
+- `conservation_storage` (acre-feet)
+- `percent_full`
+- `conservation_capacity` (acre-feet)
+
+The importer stores these in a separate `statewide_daily_observations` table.
+It does not mix statewide totals into the per-reservoir `observations` table.
+Repeated imports are safe: rows are keyed by date and updated if TWDB revises
+a historical value. Import runs are recorded in `statewide_import_runs`.
+
+Import the full available history once to backfill the database:
+
+```bash
+python3 statewide_history.py import --period-of-record
+```
+
+You can instead import the rolling one-year or 30-day files:
+
+```bash
+python3 statewide_history.py import --one-year
+python3 statewide_history.py import --30-day
+python3 statewide_history.py summary
+```
+
+The hourly scheduler also refreshes the rolling 30-day CSV on each run. This
+captures new daily observations and recent revisions without downloading the
+entire period-of-record file every hour.
+
+TWDB describes these as estimated daily average values. Its methodology notes
+that missing daily reservoir values may be estimated by interpolation or by
+carrying forward the last valid reading; values are provisional and may be
+revised. See the [TWDB methodology](https://www.waterdatafortexas.org/reservoirs/methodology)
+and [download documentation](https://www.waterdatafortexas.org/reservoirs/download).
+
 ## Hourly scheduler
 
 Start the scheduler manually with:
