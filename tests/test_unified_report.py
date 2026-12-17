@@ -7,7 +7,7 @@ import unittest
 from individual_history import SCHEMA as INDIVIDUAL_SCHEMA
 from statewide_history import SCHEMA as STATEWIDE_SCHEMA
 from texas_reservoirs import SCHEMA as CORE_SCHEMA
-from unified_report import comparison_rows
+from unified_report import comparison_rows, resolve_reservoir, search_reservoirs
 
 
 class ComparisonReportTests(unittest.TestCase):
@@ -75,8 +75,19 @@ class ComparisonReportTests(unittest.TestCase):
         self.assertIsNone(rows[1]["statewide_storage_acre_feet"])
         self.assertIsNone(rows[1]["lake_share_of_statewide_percent"])
 
+    def test_resolves_human_readable_name(self) -> None:
+        row = resolve_reservoir(self.db, "amistad")
+        self.assertEqual(row["lake_url_name"], "amistad")
+        row = resolve_reservoir(self.db, "AMISTAD")
+        self.assertEqual(row["source_name"], "Amistad")
+
+    def test_partial_name_search(self) -> None:
+        rows = search_reservoirs(self.db, "mist")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["lake_url_name"], "amistad")
+
     def test_unknown_reservoir_raises(self) -> None:
-        with self.assertRaisesRegex(ValueError, "Reservoir slug not found"):
+        with self.assertRaisesRegex(ValueError, "No reservoir matches"):
             comparison_rows(self.db, "not-a-lake")
 
 
