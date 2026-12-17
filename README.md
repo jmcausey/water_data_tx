@@ -81,6 +81,51 @@ carrying forward the last valid reading; values are provisional and may be
 revised. See the [TWDB methodology](https://www.waterdatafortexas.org/reservoirs/methodology)
 and [download documentation](https://www.waterdatafortexas.org/reservoirs/download).
 
+## Individual-reservoir daily history
+
+TWDB also publishes a separate daily CSV for each reservoir. These records
+include water level (feet), surface area (acres), reservoir storage,
+conservation storage, percent full, conservation capacity, and dead-pool
+capacity. The importer stores them in `reservoir_daily_observations`, keyed
+by reservoir and date, with nullable measurements retained as SQL `NULL`.
+Import attempts are logged in `reservoir_daily_import_runs`.
+
+First collect the reservoir catalog with the instantaneous feed, then import
+the complete daily history for every known reservoir:
+
+```bash
+python3 texas_reservoirs.py fetch
+python3 individual_history.py import --all --period-of-record
+```
+
+You can import the rolling one-year or 30-day data instead:
+
+```bash
+python3 individual_history.py import --all --one-year
+python3 individual_history.py import --all --30-day
+```
+
+To import one reservoir, use its TWDB URL slug (for example,
+`b-a-steinhagen`):
+
+```bash
+python3 individual_history.py import --reservoir b-a-steinhagen --30-day
+python3 individual_history.py import --reservoir amistad --period-of-record
+```
+
+The importer uses the existing `reservoirs` catalog. It does not create
+unknown reservoirs or silently associate history by display name. Re-imports
+update existing dates, preserving the original import timestamp while
+recording the latest fetch time and dataset.
+
+The hourly scheduler refreshes statewide daily history hourly and individual
+reservoir 30-day history once per day. The latter is a separate configurable
+interval because it makes one HTTP request per known reservoir:
+
+```bash
+python3 scheduler.py --reservoir-history-interval 86400 --history-timeout 90
+```
+
 ## Automated tests
 
 Run the standard-library test suite from the repository root:
@@ -90,7 +135,8 @@ python3 -m unittest discover -s tests -v
 ```
 
 The tests cover statewide CSV comment/BOM handling, validation, initial imports,
-repeat imports, and updates to revised TWDB values. They do not make network
+repeat imports, revised values, nullable individual measurements, and reservoir
+association. They do not make network
 requests.
 
 ## Hourly scheduler
