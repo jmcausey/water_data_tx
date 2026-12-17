@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 from individual_history import fetch_and_import_all as fetch_individual_history
+from reservoir_catalog import sync_catalog
 from texas_reservoirs import DEFAULT_DB, connect_db, do_fetch
 from statewide_history import fetch_and_import as fetch_statewide_history
 
@@ -43,8 +44,18 @@ def run_scheduler(
 
         LOG.info("Starting reservoir collection cycle (database: %s).", db_path)
 
-        # Attempt each source independently so a failure does not suppress
-        # collection from another feed. Connections are explicitly closed.
+        # The catalog is refreshed independently of measurement feeds.
+        try:
+            db = connect_db(db_path)
+            try:
+                added, updated = sync_catalog(db, history_timeout)
+            finally:
+                db.close()
+            LOG.info("Reservoir catalog synchronized: %s added, %s updated.", added, updated)
+        except Exception:
+            LOG.exception("Reservoir catalog synchronization failed.")
+
+        # Attempt each measurement source independently. Connections are closed.
         try:
             db = connect_db(db_path)
             try:
