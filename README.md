@@ -120,11 +120,13 @@ storage and water level with statewide storage and percent-full trends:
 
 ```bash
 python3 unified_report.py compare amistad
+python3 unified_report.py compare 'Cedar Creek Lake'
+python3 unified_report.py search cedar creek
 python3 unified_report.py compare b-a-steinhagen --limit 90
 python3 unified_report.py compare amistad --start 2025-01-01 --end 2025-12-31
 ```
 
-The report joins lake and statewide observations on calendar date. It displays
+The report accepts a TWDB slug or a lake name (including an unambiguous partial name), and joins lake and statewide observations on calendar date. It displays
 lake water level, lake storage and percent full alongside statewide storage
 and percent full, plus the lake's storage as a percentage of statewide
 reservoir storage. That last figure is a simple scale comparison, not a
