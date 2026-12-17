@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Run the Texas reservoir collector once per hour.
-
-The first fetch runs immediately by default. Subsequent fetches are scheduled
-one interval apart, measured from the scheduler start time. If a fetch takes
-longer than the interval, missed runs are skipped rather than queued.
-"""
+"""Run the Texas reservoir collector once per hour."""
 from __future__ import annotations
 
 import argparse
@@ -22,58 +17,59 @@ STOP = threading.Event()
 
 
 def request_stop(signum: int, _frame: object) -> None:
-    """Ask the scheduler to stop after the current fetch finishes."""
-    LOG.info("Received signal %s; stopping after the current fetch.", signum)
+    LOG.info("Received signal %s; stopping after the current cycle.", signum)
     STOP.set()
 
 
-def run_scheduler(db_path: Path, interval: int, timeout: int,
-                  run_immediately: bool = True) -> None:
-    """Run fetches on a fixed interval until interrupted."""
-    if interval < 1:
-        raise ValueError("interval must be at least one second")
-    if timeout < 1:
-        raise ValueError("timeout must be at least one second")
+def run_scheduler(
+    db_path: Path, interval: int, timeout: int,
+    history_timeout: int = 60, run_immediately: bool = True,
+) -> None:
+    if interval < 1 or timeout < 1 or history_timeout < 1:
+        raise ValueError("interval and both timeouts must be at least one second")
 
     next_run = time.monotonic() if run_immediately else time.monotonic() + interval
-
     while not STOP.is_set():
-        delay = max(0.0, next_run - time.monotonic())
-        if STOP.wait(delay):
+        if STOP.wait(max(0.0, next_run - time.monotonic())):
             break
 
-        started = time.monotonic()
-        LOG.info("Starting reservoir fetch (database: %s).", db_path)
-        try:
-            with connect_db(db_path) as db:
-                result = do_fetch(db, timeout)
-            if result == 0:
-                LOG.info("Reservoir instantaneous fetch completed successfully.")
-            else:
-                LOG.error("Reservoir instantaneous fetch failed (exit status %s).", result)
+        LOG.info("Starting reservoir collection cycle (database: %s).", db_path)
 
-            # The rolling 30-day file is small; refreshing it each cycle
-            # captures new daily values and recent TWDB revisions without
-            # repeatedly downloading the full period-of-record archive.
-            history_result = fetch_statewide_history(db, "30-day", timeout)
-            if history_result == 0:
+        # Treat the two feeds independently: either may fail without suppressing
+        # the attempt to collect the other. Explicitly close each DB connection.
+        try:
+            db = connect_db(db_path)
+            try:
+                result = do_fetch(db, timeout)
+            finally:
+                db.close()
+            if result == 0:
+                LOG.info("Instantaneous reservoir fetch completed.")
+            else:
+                LOG.error("Instantaneous reservoir fetch failed (status %s).", result)
+        except Exception:
+            LOG.exception("Unexpected error during instantaneous reservoir fetch.")
+
+        try:
+            history_db = connect_db(db_path)
+            try:
+                result = fetch_statewide_history(history_db, "30-day", history_timeout)
+            finally:
+                history_db.close()
+            if result == 0:
                 LOG.info("Statewide daily history refreshed.")
             else:
-                LOG.error("Statewide daily history refresh failed (exit status %s).",
-                          history_result)
+                LOG.error("Statewide daily history refresh failed (status %s).", result)
         except Exception:
-            LOG.exception("Unexpected error while running reservoir fetch.")
+            LOG.exception("Unexpected error during statewide daily history refresh.")
 
-        # Keep the schedule anchored to the original cadence. Skip missed
-        # slots rather than launching a burst of catch-up fetches.
         next_run += interval
         finished = time.monotonic()
         if next_run <= finished:
             missed = int((finished - next_run) // interval) + 1
             next_run += missed * interval
-            LOG.warning("Fetch exceeded the schedule; skipped %s interval(s).", missed)
-
-        LOG.info("Next fetch in approximately %.0f seconds.",
+            LOG.warning("Collection cycle exceeded schedule; skipped %s interval(s).", missed)
+        LOG.info("Next collection cycle in approximately %.0f seconds.",
                  max(0.0, next_run - time.monotonic()))
 
     LOG.info("Scheduler stopped.")
@@ -84,11 +80,13 @@ def main() -> int:
     parser.add_argument("--db", type=Path, default=DEFAULT_DB,
                         help=f"SQLite database path (default: {DEFAULT_DB})")
     parser.add_argument("--interval", type=int, default=3600,
-                        help="seconds between scheduled fetches (default: 3600)")
+                        help="seconds between cycles (default: 3600)")
     parser.add_argument("--timeout", type=int, default=30,
-                        help="HTTP request timeout in seconds (default: 30)")
+                        help="HTTP timeout for instantaneous GeoJSON (default: 30)")
+    parser.add_argument("--history-timeout", type=int, default=60,
+                        help="HTTP timeout for daily CSV (default: 60)")
     parser.add_argument("--no-run-on-start", action="store_true",
-                        help="wait one full interval before the first fetch")
+                        help="wait one full interval before the first cycle")
     parser.add_argument("--log-level", choices=("DEBUG", "INFO", "WARNING", "ERROR"),
                         default="INFO")
     args = parser.parse_args()
@@ -100,9 +98,9 @@ def main() -> int:
     )
     signal.signal(signal.SIGINT, request_stop)
     signal.signal(signal.SIGTERM, request_stop)
-
     try:
         run_scheduler(args.db, args.interval, args.timeout,
+                      history_timeout=args.history_timeout,
                       run_immediately=not args.no_run_on_start)
     except ValueError as exc:
         parser.error(str(exc))
