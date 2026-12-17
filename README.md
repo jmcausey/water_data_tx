@@ -39,6 +39,32 @@ python3 texas_reservoirs.py show amistad
 python3 texas_reservoirs.py history amistad --limit 50
 ```
 
+## Hourly scheduler
+
+Start the scheduler with:
+
+```bash
+python3 scheduler.py
+```
+
+It fetches immediately, then runs once every 3,600 seconds. Leave the process
+running in a terminal, or configure it as a user/system service for unattended
+collection. Stop it with Ctrl-C. It also handles SIGTERM and finishes the
+current fetch before exiting.
+
+Options:
+
+```bash
+python3 scheduler.py --db data/reservoirs.sqlite3
+python3 scheduler.py --no-run-on-start
+python3 scheduler.py --interval 1800
+python3 scheduler.py --timeout 60 --log-level DEBUG
+```
+
+The default interval is one hour (3,600 seconds). If a fetch runs longer than
+the interval, the scheduler skips missed slots instead of starting overlapping
+or catch-up runs.
+
 ## Database
 
 - `reservoirs`: reservoir names, URL slug, coordinates, vertical datum,
@@ -50,8 +76,9 @@ python3 texas_reservoirs.py history amistad --limit 50
 Observations are unique by reservoir and source timestamp. Re-fetching the same
 source timestamp refreshes that row rather than creating a duplicate. This feed
 is an instantaneous/current-data endpoint; historical depth depends on how
-frequently the collector is run. Schedule `fetch` with cron or a systemd timer
-if you want to build a long-term local history.
+frequently the collector is run. Run the included hourly scheduler to build a long-term local history. It runs
+one fetch immediately at startup, then maintains an hourly cadence. Missed
+intervals are skipped rather than queued.
 
 ## Data source
 
