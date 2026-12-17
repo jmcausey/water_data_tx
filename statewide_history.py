@@ -74,6 +74,8 @@ def download_csv(dataset: str, timeout: int = 60) -> str:
 
 
 def parse_rows(csv_text: str) -> list[dict[str, object]]:
+    # Accept both decoded download text and direct caller input with a BOM.
+    csv_text = csv_text.lstrip("\\ufeff")
     # TWDB prepends a commented disclaimer/metadata block. csv.DictReader
     # starts at the first non-comment line, which contains the column names.
     lines = (line for line in io.StringIO(csv_text) if line.strip() and not line.lstrip().startswith("#"))
