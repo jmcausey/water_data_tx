@@ -41,18 +41,52 @@ python3 texas_reservoirs.py history amistad --limit 50
 
 ## Hourly scheduler
 
-Start the scheduler with:
+Start the scheduler manually with:
 
 ```bash
 python3 scheduler.py
 ```
 
-It fetches immediately, then runs once every 3,600 seconds. Leave the process
-running in a terminal, or configure it as a user/system service for unattended
-collection. Stop it with Ctrl-C. It also handles SIGTERM and finishes the
-current fetch before exiting.
+It fetches immediately, then runs once every 3,600 seconds. The scheduler
+handles SIGINT and SIGTERM and finishes the current fetch before exiting.
 
-Options:
+### Run continuously with systemd (Linux)
+
+The repository includes a systemd **user** service. The unit assumes the
+repository is checked out at
+`~/dev/git/jmcausey/water_data_tx`. If yours is elsewhere, edit
+`WorkingDirectory` and `ExecStart` in
+`systemd/texas-reservoirs.service` before installing it.
+
+From the repository directory:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp systemd/texas-reservoirs.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now texas-reservoirs.service
+```
+
+Check its status and follow the logs:
+
+```bash
+systemctl --user status texas-reservoirs.service
+journalctl --user -u texas-reservoirs.service -f
+```
+
+Stop it or prevent it from starting at login:
+
+```bash
+systemctl --user stop texas-reservoirs.service
+systemctl --user disable texas-reservoirs.service
+```
+
+The service starts the scheduler immediately and keeps it running in the
+background. It is enabled for the current user and normally starts at login.
+To keep it running after logging out, enable lingering for your account with
+`sudo loginctl enable-linger "$USER"` (optional).
+
+Scheduler options for manual runs:
 
 ```bash
 python3 scheduler.py --db data/reservoirs.sqlite3
@@ -76,9 +110,8 @@ or catch-up runs.
 Observations are unique by reservoir and source timestamp. Re-fetching the same
 source timestamp refreshes that row rather than creating a duplicate. This feed
 is an instantaneous/current-data endpoint; historical depth depends on how
-frequently the collector is run. Run the included hourly scheduler to build a long-term local history. It runs
-one fetch immediately at startup, then maintains an hourly cadence. Missed
-intervals are skipped rather than queued.
+frequently the collector is run. Run the included hourly scheduler to build a
+long-term local history.
 
 ## Data source
 
