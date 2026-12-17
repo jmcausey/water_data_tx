@@ -19,6 +19,59 @@ def ensure_schema(db: sqlite3.Connection) -> None:
     ensure_statewide_schema(db)
 
 
+def search_reservoirs(db: sqlite3.Connection, term: str) -> list[sqlite3.Row]:
+    """Find catalog entries by partial display name, full name, or TWDB slug."""
+    pattern = f"%{term.strip()}%"
+    return db.execute(
+        """SELECT reservoir_id, source_name, lake_full_name, lake_url_name
+           FROM reservoirs
+           WHERE lower(source_name) LIKE lower(?)
+              OR lower(coalesce(lake_full_name, '')) LIKE lower(?)
+              OR lower(lake_url_name) LIKE lower(?)
+           ORDER BY source_name COLLATE NOCASE""",
+        (pattern, pattern, pattern),
+    ).fetchall()
+
+
+def resolve_reservoir(db: sqlite3.Connection, term: str) -> sqlite3.Row:
+    """Resolve an exact name/slug, or an unambiguous partial match."""
+    value = term.strip()
+    if not value:
+        raise ValueError("Reservoir name or slug cannot be empty")
+    exact = db.execute(
+        """SELECT * FROM reservoirs
+           WHERE lower(lake_url_name)=lower(?)
+              OR lower(source_name)=lower(?)
+              OR lower(coalesce(lake_full_name, ''))=lower(?)
+           ORDER BY CASE WHEN lower(lake_url_name)=lower(?) THEN 0 ELSE 1 END
+           LIMIT 2""",
+        (value, value, value, value),
+    ).fetchall()
+    if len(exact) == 1:
+        return exact[0]
+    if len(exact) > 1:
+        raise ValueError(f"More than one reservoir matches {term!r}; use its TWDB slug")
+
+    matches = search_reservoirs(db, value)
+    if not matches:
+        raise ValueError(
+            f"No reservoir matches {term!r}. Try "
+            f"'python3 unified_report.py search {term!r}'"
+        )
+    if len(matches) > 1:
+        choices = ", ".join(
+            f"{row['source_name']} ({row['lake_url_name']})" for row in matches
+        )
+        raise ValueError(
+            f"'{term}' is ambiguous. Matches: {choices}. "
+            "Run the search command and use the exact TWDB slug."
+        )
+    slug = matches[0]["lake_url_name"]
+    return db.execute(
+        "SELECT * FROM reservoirs WHERE lake_url_name=?", (slug,)
+    ).fetchone()
+
+
 def comparison_rows(
     db: sqlite3.Connection,
     reservoir_slug: str,
