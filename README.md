@@ -71,13 +71,27 @@ python3 statewide_history.py summary
 
 The hourly scheduler also refreshes the rolling 30-day CSV on each run. This
 captures new daily observations and recent revisions without downloading the
-entire period-of-record file every hour.
+entire period-of-record file every hour. The instantaneous GeoJSON request
+uses a 30-second timeout by default; the daily CSV request has a separate
+60-second timeout. Configure them with `--timeout` and `--history-timeout`.
 
 TWDB describes these as estimated daily average values. Its methodology notes
 that missing daily reservoir values may be estimated by interpolation or by
 carrying forward the last valid reading; values are provisional and may be
 revised. See the [TWDB methodology](https://www.waterdatafortexas.org/reservoirs/methodology)
 and [download documentation](https://www.waterdatafortexas.org/reservoirs/download).
+
+## Automated tests
+
+Run the standard-library test suite from the repository root:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+The tests cover statewide CSV comment/BOM handling, validation, initial imports,
+repeat imports, and updates to revised TWDB values. They do not make network
+requests.
 
 ## Hourly scheduler
 
@@ -132,12 +146,13 @@ Scheduler options for manual runs:
 python3 scheduler.py --db data/reservoirs.sqlite3
 python3 scheduler.py --no-run-on-start
 python3 scheduler.py --interval 1800
-python3 scheduler.py --timeout 60 --log-level DEBUG
+python3 scheduler.py --timeout 30 --history-timeout 90 --log-level DEBUG
 ```
 
-The default interval is one hour (3,600 seconds). If a fetch runs longer than
-the interval, the scheduler skips missed slots instead of starting overlapping
-or catch-up runs.
+The default interval is one hour (3,600 seconds). The two data sources are
+attempted independently, so a failure in one does not prevent an attempt to
+fetch the other. If a collection cycle runs longer than the interval, the
+scheduler skips missed slots instead of starting overlapping or catch-up runs.
 
 ## Database
 
