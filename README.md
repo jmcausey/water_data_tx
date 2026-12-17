@@ -238,6 +238,7 @@ sudo loginctl enable-linger "$USER"
 | `reservoirs` | Reservoir names, TWDB URL slug, coordinates, datum, first/last seen |
 | `observations` | Timestamped instantaneous measurements and source properties JSON |
 | `fetch_runs` | Status and counts for instantaneous GeoJSON fetches |
+| `reservoirs` | Independent TWDB reservoir catalog (metadata and URL slug) |
 | `statewide_daily_observations` | Statewide daily storage totals, keyed by date |
 | `statewide_import_runs` | Status and row counts for statewide CSV imports |
 | `reservoir_daily_observations` | Individual-reservoir daily measurements, keyed by reservoir and date |
