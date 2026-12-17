@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from texas_reservoirs import DEFAULT_DB, connect_db, do_fetch
+from statewide_history import fetch_and_import as fetch_statewide_history
 
 LOG = logging.getLogger("water_data_tx.scheduler")
 STOP = threading.Event()
@@ -47,9 +48,19 @@ def run_scheduler(db_path: Path, interval: int, timeout: int,
             with connect_db(db_path) as db:
                 result = do_fetch(db, timeout)
             if result == 0:
-                LOG.info("Reservoir fetch completed successfully.")
+                LOG.info("Reservoir instantaneous fetch completed successfully.")
             else:
-                LOG.error("Reservoir fetch failed (exit status %s).", result)
+                LOG.error("Reservoir instantaneous fetch failed (exit status %s).", result)
+
+            # The rolling 30-day file is small; refreshing it each cycle
+            # captures new daily values and recent TWDB revisions without
+            # repeatedly downloading the full period-of-record archive.
+            history_result = fetch_statewide_history(db, "30-day", timeout)
+            if history_result == 0:
+                LOG.info("Statewide daily history refreshed.")
+            else:
+                LOG.error("Statewide daily history refresh failed (exit status %s).",
+                          history_result)
         except Exception:
             LOG.exception("Unexpected error while running reservoir fetch.")
 
