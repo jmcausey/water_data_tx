@@ -23,7 +23,7 @@ def request_stop(signum: int, _frame: object) -> None:
 
 def run_scheduler(
     db_path: Path, interval: int, timeout: int,
-    history_timeout: int = 60, run_immediately: bool = True,
+    run_immediately: bool = True, history_timeout: int = 60,
 ) -> None:
     if interval < 1 or timeout < 1 or history_timeout < 1:
         raise ValueError("interval and both timeouts must be at least one second")
