@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the Texas reservoir collector once per hour."""
+"""Run Texas reservoir collectors on hourly and daily schedules."""
 from __future__ import annotations
 
 import argparse
@@ -9,6 +9,7 @@ import threading
 import time
 from pathlib import Path
 
+from individual_history import fetch_and_import_all as fetch_individual_history
 from texas_reservoirs import DEFAULT_DB, connect_db, do_fetch
 from statewide_history import fetch_and_import as fetch_statewide_history
 
@@ -22,21 +23,28 @@ def request_stop(signum: int, _frame: object) -> None:
 
 
 def run_scheduler(
-    db_path: Path, interval: int, timeout: int,
-    run_immediately: bool = True, history_timeout: int = 60,
+    db_path: Path,
+    interval: int,
+    timeout: int,
+    run_immediately: bool = True,
+    history_timeout: int = 60,
+    reservoir_history_interval: int = 86400,
 ) -> None:
-    if interval < 1 or timeout < 1 or history_timeout < 1:
-        raise ValueError("interval and both timeouts must be at least one second")
+    if min(interval, timeout, history_timeout, reservoir_history_interval) < 1:
+        raise ValueError("intervals and timeouts must be at least one second")
 
-    next_run = time.monotonic() if run_immediately else time.monotonic() + interval
+    now = time.monotonic()
+    next_run = now if run_immediately else now + interval
+    next_reservoir_history = now
+
     while not STOP.is_set():
         if STOP.wait(max(0.0, next_run - time.monotonic())):
             break
 
         LOG.info("Starting reservoir collection cycle (database: %s).", db_path)
 
-        # Treat the two feeds independently: either may fail without suppressing
-        # the attempt to collect the other. Explicitly close each DB connection.
+        # Attempt each source independently so a failure does not suppress
+        # collection from another feed. Connections are explicitly closed.
         try:
             db = connect_db(db_path)
             try:
@@ -51,17 +59,41 @@ def run_scheduler(
             LOG.exception("Unexpected error during instantaneous reservoir fetch.")
 
         try:
-            history_db = connect_db(db_path)
+            db = connect_db(db_path)
             try:
-                result = fetch_statewide_history(history_db, "30-day", history_timeout)
+                result = fetch_statewide_history(db, "30-day", history_timeout)
             finally:
-                history_db.close()
+                db.close()
             if result == 0:
                 LOG.info("Statewide daily history refreshed.")
             else:
                 LOG.error("Statewide daily history refresh failed (status %s).", result)
         except Exception:
             LOG.exception("Unexpected error during statewide daily history refresh.")
+
+        if time.monotonic() >= next_reservoir_history:
+            LOG.info("Starting daily individual-reservoir history refresh.")
+            try:
+                db = connect_db(db_path)
+                try:
+                    succeeded, failed = fetch_individual_history(
+                        db, "30-day", history_timeout
+                    )
+                finally:
+                    db.close()
+                if failed:
+                    LOG.warning(
+                        "Individual-reservoir history refresh: %s succeeded, %s failed.",
+                        succeeded, failed,
+                    )
+                else:
+                    LOG.info(
+                        "Individual-reservoir history refreshed for %s reservoirs.",
+                        succeeded,
+                    )
+            except Exception:
+                LOG.exception("Unexpected error during individual-reservoir history refresh.")
+            next_reservoir_history = time.monotonic() + reservoir_history_interval
 
         next_run += interval
         finished = time.monotonic()
@@ -80,13 +112,15 @@ def main() -> int:
     parser.add_argument("--db", type=Path, default=DEFAULT_DB,
                         help=f"SQLite database path (default: {DEFAULT_DB})")
     parser.add_argument("--interval", type=int, default=3600,
-                        help="seconds between cycles (default: 3600)")
+                        help="seconds between hourly collection cycles (default: 3600)")
     parser.add_argument("--timeout", type=int, default=30,
                         help="HTTP timeout for instantaneous GeoJSON (default: 30)")
     parser.add_argument("--history-timeout", type=int, default=60,
-                        help="HTTP timeout for daily CSV (default: 60)")
+                        help="HTTP timeout for daily CSV feeds (default: 60)")
+    parser.add_argument("--reservoir-history-interval", type=int, default=86400,
+                        help="seconds between all-reservoir daily-history refreshes (default: 86400)")
     parser.add_argument("--no-run-on-start", action="store_true",
-                        help="wait one full interval before the first cycle")
+                        help="wait one full interval before the first hourly cycle")
     parser.add_argument("--log-level", choices=("DEBUG", "INFO", "WARNING", "ERROR"),
                         default="INFO")
     args = parser.parse_args()
@@ -99,9 +133,12 @@ def main() -> int:
     signal.signal(signal.SIGINT, request_stop)
     signal.signal(signal.SIGTERM, request_stop)
     try:
-        run_scheduler(args.db, args.interval, args.timeout,
-                      history_timeout=args.history_timeout,
-                      run_immediately=not args.no_run_on_start)
+        run_scheduler(
+            args.db, args.interval, args.timeout,
+            run_immediately=not args.no_run_on_start,
+            history_timeout=args.history_timeout,
+            reservoir_history_interval=args.reservoir_history_interval,
+        )
     except ValueError as exc:
         parser.error(str(exc))
     return 0
