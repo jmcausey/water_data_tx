@@ -11,7 +11,7 @@ ExecStart=/usr/bin/python3 %h/dev/water_data_tx/scheduler.py
 Environment=PYTHONUNBUFFERED=1
 Restart=on-failure
 RestartSec=30
-TimeoutStopSec=90
+TimeoutStopSec=210
 KillSignal=SIGTERM
 
 [Install]
