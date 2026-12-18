@@ -2,14 +2,16 @@
 from __future__ import annotations
 
 import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 
 from individual_history import SCHEMA as INDIVIDUAL_SCHEMA
 from statewide_history import SCHEMA as STATEWIDE_SCHEMA
 from texas_reservoirs import SCHEMA as CORE_SCHEMA
 from unified_report import (
     add_rolling_averages, build_trend_report, comparison_rows,
-    resolve_reservoir, search_reservoirs,
+    resolve_reservoir, search_reservoirs, write_trend_svg,
 )
 
 
@@ -118,6 +120,19 @@ class ComparisonReportTests(unittest.TestCase):
         self.assertEqual(current[0]["lake_storage_acre_feet"], 1010000.0)
         self.assertEqual(len(previous), 1)
         self.assertEqual(previous[0]["observation_date"], "2026-01-01")
+
+
+    def test_writes_svg_trend_chart(self) -> None:
+        name, current, _ = build_trend_report(self.db, "amistad")
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "charts" / "amistad.svg"
+            write_trend_svg(name, current, output)
+            svg = output.read_text(encoding="utf-8")
+        self.assertIn("<svg ", svg)
+        self.assertIn("Amistad reservoir trends", svg)
+        self.assertIn("Lake storage (acre-ft)", svg)
+        self.assertIn("Statewide reservoir storage (acre-ft)", svg)
+        self.assertIn("Lake water level (ft)", svg)
 
     def test_unknown_reservoir_raises(self) -> None:
         with self.assertRaisesRegex(ValueError, "No reservoir matches"):
