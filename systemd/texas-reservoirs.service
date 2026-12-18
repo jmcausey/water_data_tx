@@ -6,8 +6,8 @@ After=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=%h/dev/git/jmcausey/water_data_tx
-ExecStart=/usr/bin/python3 %h/dev/git/jmcausey/water_data_tx/scheduler.py
+WorkingDirectory=%h/dev/water_data_tx
+ExecStart=/usr/bin/python3 %h/dev/water_data_tx/scheduler.py
 Environment=PYTHONUNBUFFERED=1
 Restart=on-failure
 RestartSec=30
