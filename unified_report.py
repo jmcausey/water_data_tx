@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Compare one reservoir's daily history with statewide reservoir storage."""
+"""Compare daily lake history with statewide storage and report trends."""
 from __future__ import annotations
 
 import argparse
 import csv
 import sqlite3
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from individual_history import ensure_schema as ensure_individual_schema
@@ -16,7 +16,7 @@ from texas_reservoirs import DEFAULT_DB, connect_db
 
 def ensure_schema(db: sqlite3.Connection) -> None:
     ensure_individual_schema(db)
-    ensure_statewide_schema(db)
+    ensure_statewide_schema()
 
 
 def search_reservoirs(db: sqlite3.Connection, term: str) -> list[sqlite3.Row]:
@@ -51,7 +51,6 @@ def resolve_reservoir(db: sqlite3.Connection, term: str) -> sqlite3.Row:
         return exact[0]
     if len(exact) > 1:
         raise ValueError(f"More than one reservoir matches {term!r}; use its TWDB slug")
-
     matches = search_reservoirs(db, value)
     if not matches:
         raise ValueError(
@@ -66,9 +65,9 @@ def resolve_reservoir(db: sqlite3.Connection, term: str) -> sqlite3.Row:
             f"'{term}' is ambiguous. Matches: {choices}. "
             "Run the search command and use the exact TWDB slug."
         )
-    slug = matches[0]["lake_url_name"]
     return db.execute(
-        "SELECT * FROM reservoirs WHERE lake_url_name=?", (slug,)
+        "SELECT * FROM reservoirs WHERE lake_url_name=?",
+        (matches[0]["lake_url_name"],),
     ).fetchone()
 
 
@@ -80,7 +79,6 @@ def comparison_rows(
     limit: int | None = 30,
 ) -> tuple[str, list[sqlite3.Row]]:
     reservoir = resolve_reservoir(db, reservoir_slug)
-
     clauses = ["d.reservoir_id=?"]
     params: list[object] = [reservoir["reservoir_id"]]
     if start_date:
@@ -89,11 +87,8 @@ def comparison_rows(
     if end_date:
         clauses.append("d.observation_date<=?")
         params.append(date.fromisoformat(end_date).isoformat())
-    where = " AND ".join(clauses)
     sql = f"""
-        SELECT d.observation_date,
-               d.water_level_feet,
-               d.surface_area_acres,
+        SELECT d.observation_date, d.water_level_feet, d.surface_area_acres,
                d.reservoir_storage_acre_feet AS lake_storage_acre_feet,
                d.conservation_storage_acre_feet AS lake_conservation_storage_acre_feet,
                d.percent_full AS lake_percent_full,
@@ -107,14 +102,13 @@ def comparison_rows(
         FROM reservoir_daily_observations d
         LEFT JOIN statewide_daily_observations s
           ON s.observation_date=d.observation_date
-        WHERE {where}
+        WHERE {" AND ".join(clauses)}
         ORDER BY d.observation_date DESC
     """
     if limit is not None:
         sql += " LIMIT ?"
         params.append(max(1, limit))
-    rows = db.execute(sql, params).fetchall()
-    return reservoir["source_name"], list(reversed(rows))
+    return reservoir["source_name"], list(reversed(db.execute(sql, params).fetchall()))
 
 
 def fmt(value: object, digits: int = 1) -> str:
@@ -136,15 +130,13 @@ def print_report(name: str, rows: list[sqlite3.Row]) -> None:
     )
     for row in rows:
         print(
-            f"{row['observation_date']}  "
-            f"{fmt(row['water_level_feet'], 2):>9}  "
+            f"{row['observation_date']}  {fmt(row['water_level_feet'], 2):>9}  "
             f"{fmt(row['lake_storage_acre_feet'], 0):>19}  "
             f"{fmt(row['lake_percent_full'], 1):>12}  "
             f"{fmt(row['statewide_storage_acre_feet'], 0):>20}  "
             f"{fmt(row['statewide_percent_full'], 1):>13}  "
             f"{fmt(row['lake_share_of_statewide_percent'], 3):>13}"
         )
-
     first, last = rows[0], rows[-1]
     print("\nChange across displayed dates (last minus first):")
     for label, key, digits in (
@@ -155,11 +147,155 @@ def print_report(name: str, rows: list[sqlite3.Row]) -> None:
         ("Statewide full (%)", "statewide_percent_full", 2),
     ):
         a, b = first[key], last[key]
-        delta = None if a is None or b is None else b - a
+        print(f"  {label}: {fmt(None if a is None or b is None else b - a, digits)}")
+
+
+def _mean(values: list[float | int | None]) -> float | None:
+    present = [float(value) for value in values if value is not None]
+    return sum(present) / len(present) if present else None
+
+
+def add_rolling_averages(
+    rows: list[sqlite3.Row], windows: tuple[int, ...] = (7, 30)
+) -> list[dict[str, object]]:
+    """Add trailing calendar-day means; missing measurements are excluded, not zeroed."""
+    by_day = {date.fromisoformat(row["observation_date"]): row for row in rows}
+    output: list[dict[str, object]] = []
+    metrics = (
+        "water_level_feet", "lake_storage_acre_feet", "lake_percent_full",
+        "statewide_storage_acre_feet", "statewide_percent_full",
+    )
+    for row in rows:
+        day = date.fromisoformat(row["observation_date"])
+        item = dict(row)
+        for window in windows:
+            window_rows = [
+                by_day[day - timedelta(days=offset)]
+                for offset in range(window)
+                if day - timedelta(days=offset) in by_day
+            ]
+            for metric in metrics:
+                values = [entry[metric] for entry in window_rows]
+                item[f"{metric}_{window}d_avg"] = _mean(values)
+                item[f"{metric}_{window}d_count"] = sum(v is not None for v in values)
+        output.append(item)
+    return output
+
+
+def _period_delta(
+    current: list[dict[str, object]],
+    previous: list[dict[str, object]],
+    key: str,
+) -> tuple[float | None, float | None]:
+    current_values = [r[key] for r in current if r[key] is not None]
+    previous_values = [r[key] for r in previous if r[key] is not None]
+    if not current_values or not previous_values:
+        return None, None
+    current_change = float(current_values[-1]) - float(current_values[0])
+    previous_change = float(previous_values[-1]) - float(previous_values[0])
+    difference = current_change - previous_change
+    pct = None if previous_change == 0 else 100.0 * difference / abs(previous_change)
+    return difference, pct
+
+
+def build_trend_report(
+    db: sqlite3.Connection,
+    reservoir: str,
+    days: int = 30,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> tuple[str, list[dict[str, object]], list[dict[str, object]]]:
+    """Return selected daily rows with averages and the preceding equal-length period."""
+    if days < 1:
+        raise ValueError("--days must be at least 1")
+    if start_date:
+        start = date.fromisoformat(start_date)
+    else:
+        latest = db.execute(
+            """SELECT MAX(d.observation_date)
+               FROM reservoir_daily_observations d
+               JOIN reservoirs r ON r.reservoir_id=d.reservoir_id
+               WHERE lower(r.lake_url_name)=lower(?)""",
+            (reservoir,),
+        ).fetchone()[0]
+        if latest is None:
+            resolve_reservoir(db, reservoir)
+            raise ValueError(f"No daily observations stored for {reservoir!r}")
+        end_for_default = date.fromisoformat(end_date) if end_date else date.fromisoformat(latest)
+        start = end_for_default - timedelta(days=days - 1)
+    if end_date:
+        end = date.fromisoformat(end_date)
+    elif start_date:
+        end = date.fromisoformat(
+            db.execute(
+                """SELECT MAX(d.observation_date) FROM reservoir_daily_observations d
+                   JOIN reservoirs r ON r.reservoir_id=d.reservoir_id
+                   WHERE lower(r.lake_url_name)=lower(?)""",
+                (resolve_reservoir(db, reservoir)["lake_url_name"],),
+            ).fetchone()[0]
+        )
+    else:
+        end = end_for_default
+    if start > end:
+        raise ValueError("--start must be on or before --end")
+
+    span = (end - start).days + 1
+    previous_start = start - timedelta(days=span)
+    name, all_rows = comparison_rows(db, reservoir, previous_start.isoformat(), end.isoformat(), None)
+    enriched = add_rolling_averages(all_rows)
+    current = [r for r in enriched if start <= date.fromisoformat(str(r["observation_date"])) <= end]
+    previous = [r for r in enriched if previous_start <= date.fromisoformat(str(r["observation_date"])) < start]
+    return name, current, previous
+
+
+def print_trend_report(
+    name: str, current: list[dict[str, object]], previous: list[dict[str, object]]
+) -> None:
+    print(f"{name}: reservoir and statewide trends")
+    if not current:
+        print("No daily observations match the requested date range.")
+        return
+    first, last = current[0], current[-1]
+    print(f"Period: {first['observation_date']} through {last['observation_date']} ({len(current)} lake observations)")
+    print("\nPeriod change (last minus first):")
+    for label, key, digits in (
+        ("Lake water level (ft)", "water_level_feet", 2),
+        ("Lake storage (acre-ft)", "lake_storage_acre_feet", 0),
+        ("Lake full (percentage points)", "lake_percent_full", 2),
+        ("Statewide storage (acre-ft)", "statewide_storage_acre_feet", 0),
+        ("Statewide full (percentage points)", "statewide_percent_full", 2),
+    ):
+        a, b = first[key], last[key]
+        delta = None if a is None or b is None else float(b) - float(a)
         print(f"  {label}: {fmt(delta, digits)}")
+    print("\nChange versus preceding equal-length period:")
+    for label, key in (
+        ("Lake storage change", "lake_storage_acre_feet"),
+        ("Statewide storage change", "statewide_storage_acre_feet"),
+    ):
+        difference, pct = _period_delta(current, previous, key)
+        suffix = "" if pct is None else f" ({pct:+.1f}% vs prior change magnitude)"
+        print(f"  {label}: {fmt(difference, 0)} acre-ft{suffix}")
+    print("\nDaily trend (averages use trailing calendar days; * means fewer than window days available):")
+    print("Date        Lake storage   7d avg       30d avg      Lake level  State storage   State 7d avg")
+    for row in current:
+        avg7 = fmt(row["lake_storage_acre_feet_7d_avg"], 0)
+        avg30 = fmt(row["lake_storage_acre_feet_30d_avg"], 0)
+        if row["lake_storage_acre_feet_7d_count"] < 7:
+            avg7 += "*"
+        if row["lake_storage_acre_feet_30d_count"] < 30:
+            avg30 += "*"
+        state7 = fmt(row["statewide_storage_acre_feet_7d_avg"], 0)
+        if row["statewide_storage_acre_feet_7d_count"] < 7:
+            state7 += "*"
+        print(
+            f"{row['observation_date']}  {fmt(row['lake_storage_acre_feet'], 0):>13}  "
+            f"{avg7:>11}  {avg30:>12}  {fmt(row['water_level_feet'], 2):>10}  "
+            f"{fmt(row['statewide_storage_acre_feet'], 0):>14}  {state7:>12}"
+        )
 
 
-def write_csv(rows: list[sqlite3.Row]) -> None:
+def write_csv(rows: list[sqlite3.Row] | list[dict[str, object]]) -> None:
     if not rows:
         return
     writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0].keys()))
@@ -173,12 +309,18 @@ def main() -> int:
                         help=f"SQLite database path (default: {DEFAULT_DB})")
     sub = parser.add_subparsers(dest="command", required=True)
     compare = sub.add_parser("compare", help="compare a lake's daily history with statewide trends")
-    compare.add_argument("reservoir", help="lake name or TWDB URL slug, e.g. Cedar Creek Lake or amistad")
+    compare.add_argument("reservoir", help="lake name or TWDB URL slug")
     compare.add_argument("--start", help="first date inclusive (YYYY-MM-DD)")
     compare.add_argument("--end", help="last date inclusive (YYYY-MM-DD)")
     compare.add_argument("--limit", type=int, default=30,
                          help="maximum daily rows (default: 30; use 0 for all dates in range)")
     compare.add_argument("--format", choices=("table", "csv"), default="table")
+    trend = sub.add_parser("trend", help="summarize reservoir trends and rolling averages")
+    trend.add_argument("reservoir", help="lake name or TWDB URL slug")
+    trend.add_argument("--days", type=int, default=30, help="calendar-day period ending on latest available date (default: 30)")
+    trend.add_argument("--start", help="first date inclusive (YYYY-MM-DD)")
+    trend.add_argument("--end", help="last date inclusive (YYYY-MM-DD)")
+    trend.add_argument("--format", choices=("table", "csv"), default="table")
     search = sub.add_parser("search", help="search the local reservoir catalog by partial name or slug")
     search.add_argument("term", help="part of a lake name or TWDB URL slug")
     args = parser.parse_args()
@@ -194,6 +336,19 @@ def main() -> int:
                 print(f"{'Lake':32} {'TWDB slug':28} {'Full name'}")
                 for row in matches:
                     print(f"{row['source_name'][:32]:32} {row['lake_url_name'][:28]:28} {row['lake_full_name'] or '-'}")
+                return 0
+            if args.command == "trend":
+                if args.start and args.days != 30:
+                    raise ValueError("Use either --days or --start/--end, not both")
+                if args.start and not args.end:
+                    raise ValueError("--end is required when --start is supplied")
+                name, current, previous = build_trend_report(
+                    db, args.reservoir, args.days, args.start, args.end
+                )
+                if args.format == "csv":
+                    write_csv(current)
+                else:
+                    print_trend_report(name, current, previous)
                 return 0
             if args.start:
                 date.fromisoformat(args.start)
