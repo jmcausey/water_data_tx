@@ -7,8 +7,7 @@ import unittest
 from individual_history import SCHEMA as INDIVIDUAL_SCHEMA
 from statewide_history import SCHEMA as STATEWIDE_SCHEMA
 from texas_reservoirs import SCHEMA as CORE_SCHEMA
-from unified_report import (\n    add_rolling_averages, build_trend_report, comparison_rows,\n    resolve_reservoir, search_reservoirs,\n)
-
+from unified_report import (\n    add_rolling_averages, build_trend_report, comparison_rows,\n    resolve_reservoir, search_reservoirs,\n)\n
 
 class ComparisonReportTests(unittest.TestCase):
     def setUp(self) -> None:
