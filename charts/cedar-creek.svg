@@ -1,74 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="930" viewBox="0 0 1100 930" role="img" aria-labelledby="chart-title chart-description">
-<title id="chart-title">Cedar Creek reservoir trends</title>
-<desc id="chart-description">Daily lake storage and rolling averages, statewide storage and rolling average, and lake water level.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1266" viewBox="0 0 1120 1266" role="img" aria-labelledby="chart-title">
+<title id="chart-title">Cedar Creek daily reservoir history</title>
 <rect width="100%" height="100%" fill="#ffffff"/>
-<text x="105" y="48" font-family="sans-serif" font-size="27" font-weight="bold" fill="#172033">Cedar Creek reservoir trends</text>
-<text x="105" y="78" font-family="sans-serif" font-size="15" fill="#526071">2026-11-18 through 2026-12-17 · 30 observations</text>
-<text x="105" y="125" font-family="sans-serif" font-size="19" font-weight="bold" fill="#172033">Lake storage (acre-ft)</text>
-<line x1="105" y1="153.0" x2="1040" y2="153.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="158.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">462,416</text>
-<line x1="105" y1="188.5" x2="1040" y2="188.5" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="193.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">453,031</text>
-<line x1="105" y1="224.0" x2="1040" y2="224.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="229.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">443,646</text>
-<line x1="105" y1="259.5" x2="1040" y2="259.5" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="264.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">434,261</text>
-<line x1="105" y1="295.0" x2="1040" y2="295.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="300.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">424,876</text>
-<text x="105.0" y="319" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-11-18</text>
-<text x="330.7" y="319" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-11-25</text>
-<text x="556.4" y="319" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-12-02</text>
-<text x="814.3" y="319" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-12-10</text>
-<text x="1040.0" y="319" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-12-17</text>
-<polyline points="105.0,201.7 137.2,203.7 169.5,206.7 201.7,209.7 234.0,210.7 266.2,211.7 298.4,216.6 330.7,220.6 362.9,224.5 395.2,229.5 427.4,234.4 459.7,235.4 491.9,238.3 524.1,243.2 556.4,245.2 588.6,247.2 620.9,248.1 653.1,249.1 685.3,251.1 717.6,251.1 749.8,256.0 782.1,260.8 814.3,262.8 846.6,267.7 878.8,272.5 911.0,273.5 943.3,271.5 975.5,275.4 1007.8,281.2 1040.0,283.2" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="105.0,196.3 137.2,198.6 169.5,200.7 201.7,202.6 234.0,204.1 266.2,206.1 298.4,208.7 330.7,211.4 362.9,214.4 395.2,217.6 427.4,221.1 459.7,224.7 491.9,228.5 524.1,232.3 556.4,235.8 588.6,239.0 620.9,241.7 653.1,243.8 685.3,246.0 717.6,247.9 749.8,249.7 782.1,251.9 814.3,254.1 846.6,256.9 878.8,260.3 911.0,263.5 943.3,266.4 975.5,269.2 1007.8,272.1 1040.0,275.0" fill="none" stroke="#ea580c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="105.0,164.8 137.2,167.5 169.5,170.2 201.7,172.9 234.0,175.5 266.2,178.0 298.4,180.6 330.7,183.2 362.9,185.8 395.2,188.5 427.4,191.2 459.7,194.0 491.9,196.7 524.1,199.6 556.4,202.3 588.6,205.1 620.9,207.9 653.1,210.6 685.3,213.3 717.6,215.9 749.8,218.5 782.1,221.2 814.3,223.9 846.6,226.6 878.8,229.4 911.0,232.2 943.3,234.7 975.5,237.2 1007.8,240.0 1040.0,242.8" fill="none" stroke="#16a34a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-<line x1="105" y1="344" x2="129" y2="344" stroke="#2563eb" stroke-width="3"/>
-<text x="136" y="348" font-family="sans-serif" font-size="12" fill="#334155">Daily</text>
-<line x1="250" y1="344" x2="274" y2="344" stroke="#ea580c" stroke-width="3"/>
-<text x="281" y="348" font-family="sans-serif" font-size="12" fill="#334155">7-day average</text>
-<line x1="440" y1="344" x2="464" y2="344" stroke="#16a34a" stroke-width="3"/>
-<text x="471" y="348" font-family="sans-serif" font-size="12" fill="#334155">30-day average</text>
-<text x="105" y="385" font-family="sans-serif" font-size="19" font-weight="bold" fill="#172033">Statewide reservoir storage (acre-ft)</text>
-<line x1="105" y1="413.0" x2="1040" y2="413.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="418.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">26,738,780</text>
-<line x1="105" y1="448.5" x2="1040" y2="448.5" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="453.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">26,675,366</text>
-<line x1="105" y1="484.0" x2="1040" y2="484.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="489.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">26,611,951</text>
-<line x1="105" y1="519.5" x2="1040" y2="519.5" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="524.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">26,548,536</text>
-<line x1="105" y1="555.0" x2="1040" y2="555.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="560.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">26,485,121</text>
-<text x="105.0" y="579" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-11-18</text>
-<text x="330.7" y="579" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-11-25</text>
-<text x="556.4" y="579" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-12-02</text>
-<text x="814.3" y="579" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-12-10</text>
-<text x="1040.0" y="579" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-12-17</text>
-<polyline points="105.0,426.7 137.2,427.3 169.5,431.0 201.7,435.1 234.0,426.0 266.2,433.2 298.4,443.7 330.7,456.8 362.9,472.8 395.2,501.9 427.4,518.2 459.7,489.0 491.9,523.8 524.1,538.8 556.4,543.2 588.6,522.9 620.9,490.5 653.1,487.8 685.3,453.4 717.6,456.2 749.8,478.9 782.1,485.2 814.3,482.6 846.6,506.6 878.8,515.2 911.0,491.5 943.3,444.0 975.5,472.8 1007.8,496.1 1040.0,481.1" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="105.0,426.7 137.2,427.8 169.5,428.0 201.7,425.8 234.0,424.8 266.2,428.2 298.4,431.9 330.7,436.2 362.9,442.7 395.2,452.8 427.4,464.7 459.7,473.7 491.9,486.6 524.1,500.2 556.4,512.5 588.6,519.7 620.9,518.1 653.1,513.7 685.3,508.6 717.6,499.0 749.8,490.4 782.1,482.1 814.3,476.4 846.6,478.7 878.8,482.6 911.0,488.0 943.3,486.3 975.5,485.4 1007.8,487.0 1040.0,486.8" fill="none" stroke="#ea580c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-<line x1="105" y1="604" x2="129" y2="604" stroke="#2563eb" stroke-width="3"/>
-<text x="136" y="608" font-family="sans-serif" font-size="12" fill="#334155">Daily</text>
-<line x1="250" y1="604" x2="274" y2="604" stroke="#ea580c" stroke-width="3"/>
-<text x="281" y="608" font-family="sans-serif" font-size="12" fill="#334155">7-day average</text>
-<text x="105" y="645" font-family="sans-serif" font-size="19" font-weight="bold" fill="#172033">Lake water level (ft)</text>
-<line x1="105" y1="673.0" x2="1040" y2="673.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="678.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">315.47</text>
-<line x1="105" y1="708.5" x2="1040" y2="708.5" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="713.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">315.22</text>
-<line x1="105" y1="744.0" x2="1040" y2="744.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="749.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">314.97</text>
-<line x1="105" y1="779.5" x2="1040" y2="779.5" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="784.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">314.73</text>
-<line x1="105" y1="815.0" x2="1040" y2="815.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="93" y="820.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">314.48</text>
-<text x="105.0" y="839" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-11-18</text>
-<text x="330.7" y="839" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-11-25</text>
-<text x="556.4" y="839" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-12-02</text>
-<text x="814.3" y="839" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-12-10</text>
-<text x="1040.0" y="839" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">2026-12-17</text>
-<polyline points="105.0,684.8 137.2,687.7 169.5,692.0 201.7,696.2 234.0,697.7 266.2,699.1 298.4,706.2 330.7,711.9 362.9,717.6 395.2,724.8 427.4,731.9 459.7,733.3 491.9,737.6 524.1,744.7 556.4,747.6 588.6,750.4 620.9,751.8 653.1,753.3 685.3,756.1 717.6,756.1 749.8,763.2 782.1,770.4 814.3,773.2 846.6,780.4 878.8,787.5 911.0,788.9 943.3,786.1 975.5,791.8 1007.8,800.3 1040.0,803.2" fill="none" stroke="#7c3aed" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-<line x1="105" y1="864" x2="129" y2="864" stroke="#7c3aed" stroke-width="3"/>
-<text x="136" y="868" font-family="sans-serif" font-size="12" fill="#334155">Daily</text>
-<text x="105" y="910" font-family="sans-serif" font-size="11" fill="#64748b">Source: locally stored TWDB daily observations. Rolling averages use available trailing calendar-day observations.</text>
+<text x="112" y="48" font-family="sans-serif" font-size="27" font-weight="bold" fill="#172033">Cedar Creek daily reservoir history</text>
+<text x="112" y="78" font-family="sans-serif" font-size="14" fill="#526071">2026-11-18 through 2026-12-17 · 30 observations</text>
+<text x="112" y="125" font-family="sans-serif" font-size="18" font-weight="bold" fill="#172033">Reservoir storage (acre-ft)</text>
+<line x1="112" y1="153.0" x2="1080" y2="153.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="158.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">451,697</text>
+<line x1="112" y1="188.5" x2="1080" y2="188.5" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="193.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">445,208</text>
+<line x1="112" y1="224.0" x2="1080" y2="224.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="229.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">438,720</text>
+<line x1="112" y1="259.5" x2="1080" y2="259.5" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="264.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">432,231</text>
+<line x1="112" y1="295.0" x2="1080" y2="295.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="300.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">425,742</text>
+<text x="112.0" y="318" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-11-18</text>
+<text x="345.7" y="318" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-11-25</text>
+<text x="579.3" y="318" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-12-02</text>
+<text x="846.3" y="318" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-12-10</text>
+<text x="1080.0" y="318" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-12-17</text>
+<polyline points="112.0,164.8 145.4,167.7 178.8,172.0 212.1,176.3 245.5,177.8 278.9,179.2 312.3,186.4 345.7,192.1 379.0,197.8 412.4,205.0 445.8,212.1 479.2,213.5 512.6,217.8 545.9,224.9 579.3,227.7 612.7,230.5 646.1,232.0 679.4,233.4 712.8,236.2 746.2,236.2 779.6,243.3 813.0,250.3 846.3,253.2 879.7,260.2 913.1,267.2 946.5,268.6 979.9,265.8 1013.2,271.4 1046.6,279.8 1080.0,282.6" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="112.0,165.4 145.4,168.3 178.8,172.6 212.1,176.9 245.5,178.3 278.9,179.8 312.3,186.9 345.7,192.6 379.0,198.4 412.4,205.5 445.8,212.6 479.2,214.0 512.6,218.3 545.9,225.4 579.3,228.3 612.7,231.1 646.1,232.5 679.4,233.9 712.8,236.8 746.2,236.8 779.6,243.8 813.0,250.9 846.3,253.7 879.7,260.7 913.1,267.8 946.5,269.2 979.9,266.4 1013.2,272.0 1046.6,280.4 1080.0,283.2" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="112" y1="344" x2="135" y2="344" stroke="#2563eb" stroke-width="3"/>
+<text x="142" y="348" font-family="sans-serif" font-size="12" fill="#334155">Total storage</text>
+<line x1="257" y1="344" x2="280" y2="344" stroke="#16a34a" stroke-width="3"/>
+<text x="287" y="348" font-family="sans-serif" font-size="12" fill="#334155">Conservation storage</text>
+<text x="112" y="394" font-family="sans-serif" font-size="18" font-weight="bold" fill="#172033">Water level (ft)</text>
+<line x1="112" y1="422.0" x2="1080" y2="422.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="427.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">315.5</text>
+<line x1="112" y1="457.5" x2="1080" y2="457.5" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="462.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">315.2</text>
+<line x1="112" y1="493.0" x2="1080" y2="493.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="498.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">315.0</text>
+<line x1="112" y1="528.5" x2="1080" y2="528.5" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="533.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">314.7</text>
+<line x1="112" y1="564.0" x2="1080" y2="564.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="569.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">314.5</text>
+<text x="112.0" y="587" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-11-18</text>
+<text x="345.7" y="587" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-11-25</text>
+<text x="579.3" y="587" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-12-02</text>
+<text x="846.3" y="587" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-12-10</text>
+<text x="1080.0" y="587" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-12-17</text>
+<polyline points="112.0,433.8 145.4,436.7 178.8,441.0 212.1,445.2 245.5,446.7 278.9,448.1 312.3,455.2 345.7,460.9 379.0,466.6 412.4,473.8 445.8,480.9 479.2,482.3 512.6,486.6 545.9,493.7 579.3,496.6 612.7,499.4 646.1,500.8 679.4,502.3 712.8,505.1 746.2,505.1 779.6,512.2 813.0,519.4 846.3,522.2 879.7,529.4 913.1,536.5 946.5,537.9 979.9,535.1 1013.2,540.8 1046.6,549.3 1080.0,552.2" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="112" y1="613" x2="135" y2="613" stroke="#7c3aed" stroke-width="3"/>
+<text x="142" y="617" font-family="sans-serif" font-size="12" fill="#334155">Water level</text>
+<text x="112" y="663" font-family="sans-serif" font-size="18" font-weight="bold" fill="#172033">Surface area (acres)</text>
+<line x1="112" y1="691.0" x2="1080" y2="691.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="696.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">26,407</text>
+<line x1="112" y1="726.5" x2="1080" y2="726.5" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="731.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">26,175</text>
+<line x1="112" y1="762.0" x2="1080" y2="762.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="767.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">25,943</text>
+<line x1="112" y1="797.5" x2="1080" y2="797.5" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="802.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">25,711</text>
+<line x1="112" y1="833.0" x2="1080" y2="833.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="838.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">25,479</text>
+<text x="112.0" y="856" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-11-18</text>
+<text x="345.7" y="856" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-11-25</text>
+<text x="579.3" y="856" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-12-02</text>
+<text x="846.3" y="856" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-12-10</text>
+<text x="1080.0" y="856" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-12-17</text>
+<polyline points="112.0,702.8 145.4,705.8 178.8,710.2 212.1,714.6 245.5,716.1 278.9,717.5 312.3,724.6 345.7,730.3 379.0,735.9 412.4,743.0 445.8,750.1 479.2,751.5 512.6,755.8 545.9,762.9 579.3,765.7 612.7,768.5 646.1,769.9 679.4,771.3 712.8,774.1 746.2,774.1 779.6,781.2 813.0,788.3 846.3,791.3 879.7,798.8 913.1,806.0 946.5,807.4 979.9,804.6 1013.2,810.3 1046.6,818.5 1080.0,821.2" fill="none" stroke="#ea580c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="112" y1="882" x2="135" y2="882" stroke="#ea580c" stroke-width="3"/>
+<text x="142" y="886" font-family="sans-serif" font-size="12" fill="#334155">Surface area</text>
+<text x="112" y="932" font-family="sans-serif" font-size="18" font-weight="bold" fill="#172033">Percent full</text>
+<line x1="112" y1="960.0" x2="1080" y2="960.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="965.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">70.0</text>
+<line x1="112" y1="995.5" x2="1080" y2="995.5" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="1000.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">69.0</text>
+<line x1="112" y1="1031.0" x2="1080" y2="1031.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="1036.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">68.1</text>
+<line x1="112" y1="1066.5" x2="1080" y2="1066.5" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="1071.5" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">67.1</text>
+<line x1="112" y1="1102.0" x2="1080" y2="1102.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100" y="1107.0" text-anchor="end" font-family="sans-serif" font-size="12" fill="#475569">66.1</text>
+<text x="112.0" y="1125" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-11-18</text>
+<text x="345.7" y="1125" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-11-25</text>
+<text x="579.3" y="1125" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-12-02</text>
+<text x="846.3" y="1125" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-12-10</text>
+<text x="1080.0" y="1125" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">2026-12-17</text>
+<polyline points="112.0,971.8 145.4,975.4 178.8,979.0 212.1,982.6 245.5,986.2 278.9,986.2 312.3,993.3 345.7,1000.5 379.0,1004.1 412.4,1011.3 445.8,1018.4 479.2,1022.0 512.6,1025.6 545.9,1032.8 579.3,1036.4 612.7,1036.4 646.1,1040.0 679.4,1040.0 712.8,1043.6 746.2,1043.6 779.6,1050.7 813.0,1057.9 846.3,1061.5 879.7,1068.7 913.1,1075.8 946.5,1075.8 979.9,1072.2 1013.2,1079.4 1046.6,1086.6 1080.0,1090.2" fill="none" stroke="#0891b2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="112" y1="1151" x2="135" y2="1151" stroke="#0891b2" stroke-width="3"/>
+<text x="142" y="1155" font-family="sans-serif" font-size="12" fill="#334155">Percent full</text>
+<text x="112" y="1244" font-family="sans-serif" font-size="11" fill="#64748b">Source: locally stored TWDB daily observations.</text>
 </svg>
