@@ -8,7 +8,7 @@ from io import BytesIO
 from urllib.error import HTTPError
 from unittest.mock import patch
 
-from individual_history import (SourceUnavailableError, download_csv, fetch_and_import_all, import_csv_text, parse_rows, source_url)
+from individual_history import (SourceUnavailableError, download_csv, ensure_schema, fetch_and_import_all, import_csv_text, parse_rows, source_url)
 from texas_reservoirs import SCHEMA as CORE_SCHEMA
 
 SAMPLE = """# TWDB daily average data
@@ -72,6 +72,7 @@ class IndividualImportTests(unittest.TestCase):
         self.db = sqlite3.connect(":memory:")
         self.db.row_factory = sqlite3.Row
         self.db.executescript(CORE_SCHEMA)
+        ensure_schema(self.db)
         self.db.execute(
             """INSERT INTO reservoirs (
                 source_name, lake_url_name, first_seen_utc, last_seen_utc
