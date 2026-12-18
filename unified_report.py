@@ -16,7 +16,7 @@ from texas_reservoirs import DEFAULT_DB, connect_db
 
 def ensure_schema(db: sqlite3.Connection) -> None:
     ensure_individual_schema(db)
-    ensure_statewide_schema()
+    ensure_statewide_schema(db)
 
 
 def search_reservoirs(db: sqlite3.Connection, term: str) -> list[sqlite3.Row]:
@@ -208,31 +208,23 @@ def build_trend_report(
     """Return selected daily rows with averages and the preceding equal-length period."""
     if days < 1:
         raise ValueError("--days must be at least 1")
+    resolved = resolve_reservoir(db, reservoir)
+    latest = db.execute(
+        "SELECT MAX(observation_date) FROM reservoir_daily_observations WHERE reservoir_id=?",
+        (resolved["reservoir_id"],),
+    ).fetchone()[0]
+    if latest is None:
+        raise ValueError(f"No daily observations stored for {resolved['source_name']!r}")
     if start_date:
         start = date.fromisoformat(start_date)
     else:
-        latest = db.execute(
-            """SELECT MAX(d.observation_date)
-               FROM reservoir_daily_observations d
-               JOIN reservoirs r ON r.reservoir_id=d.reservoir_id
-               WHERE lower(r.lake_url_name)=lower(?)""",
-            (reservoir,),
-        ).fetchone()[0]
-        if latest is None:
-            resolve_reservoir(db, reservoir)
-            raise ValueError(f"No daily observations stored for {reservoir!r}")
         end_for_default = date.fromisoformat(end_date) if end_date else date.fromisoformat(latest)
         start = end_for_default - timedelta(days=days - 1)
     if end_date:
         end = date.fromisoformat(end_date)
     elif start_date:
         end = date.fromisoformat(
-            db.execute(
-                """SELECT MAX(d.observation_date) FROM reservoir_daily_observations d
-                   JOIN reservoirs r ON r.reservoir_id=d.reservoir_id
-                   WHERE lower(r.lake_url_name)=lower(?)""",
-                (resolve_reservoir(db, reservoir)["lake_url_name"],),
-            ).fetchone()[0]
+            latest
         )
     else:
         end = end_for_default
