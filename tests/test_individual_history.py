@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime, timezone
 import unittest
 from io import BytesIO
 from urllib.error import HTTPError
@@ -135,11 +136,12 @@ class IndividualImportTests(unittest.TestCase):
 
     def test_recently_unavailable_feed_is_skipped(self) -> None:
         import threading
+        now = datetime.now(timezone.utc).isoformat(timespec='seconds')
         self.db.execute(
             '''INSERT INTO reservoir_daily_import_runs
                (reservoir_id, started_at_utc, completed_at_utc, source_dataset, source_url, status)
                VALUES (?, ?, ?, ?, ?, 'unavailable')''',
-            (self.reservoir_id, '2026-12-17T00:00:00+00:00', '2026-12-17T00:00:00+00:00',
+            (self.reservoir_id, now, now,
              '30-day', 'https://example.test/b-a-steinhagen-30day.csv'),
         )
         self.db.commit()
