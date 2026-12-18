@@ -1,6 +1,12 @@
 name: Update README reservoir data snapshot
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "README.md"
+      - "scripts/update_readme.py"
+      - ".github/workflows/update-readme-data.yml"
   schedule:
     - cron: "17 11 * * *"
   workflow_dispatch:
