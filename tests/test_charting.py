@@ -32,7 +32,7 @@ class ChartWriterTests(unittest.TestCase):
         self.assertIn("2026-01-01", svg)
         self.assertIn("Storage (acre-ft)", svg)
         self.assertIn("Level (ft)", svg)
-        self.assertEqual(svg.count("<polyline"), 0)
+        self.assertEqual(svg.count("<polyline"), 1)
 
     def test_rejects_empty_data(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
