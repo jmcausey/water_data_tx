@@ -7,11 +7,10 @@ import unittest
 from individual_history import SCHEMA as INDIVIDUAL_SCHEMA
 from statewide_history import SCHEMA as STATEWIDE_SCHEMA
 from texas_reservoirs import SCHEMA as CORE_SCHEMA
-from unified_report import (\n    add_rolling_averages, build_trend_report, comparison_rows,\n    resolve_reservoir, search_reservoirs,\n)\n
-
-class ComparisonReportTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.db = sqlite3.connect(":memory:")
+from unified_report import (
+    add_rolling_averages, build_trend_report, comparison_rows,
+    resolve_reservoir, search_reservoirs,
+)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(CORE_SCHEMA)
         self.db.executescript(INDIVIDUAL_SCHEMA)
