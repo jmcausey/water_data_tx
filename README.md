@@ -370,9 +370,10 @@ python3 unified_report.py trend cedar-creek --days 90 --format csv
 python3 unified_report.py trend cedar-creek --days 90 --chart charts/cedar-creek.svg
 ```
 
-The optional `--chart PATH` writes a standalone SVG with three panels:
+The optional `--chart PATH` writes a standalone SVG with five panels:
 lake storage and its 7-/30-day averages, statewide storage and its 7-day
-average, and lake water level. Open the SVG in a web browser or image viewer.
+average, lake water level, lake versus statewide percent full, and the lake's
+share of statewide storage. Open the SVG in a web browser or image viewer.
 The chart can be generated alongside either the terminal report or CSV output.
 The date-range options apply to the chart as well.
 
