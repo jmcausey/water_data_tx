@@ -2,7 +2,7 @@
 
 <!-- BEGIN AUTO-GENERATED DATA SNAPSHOT -->
 
-> **Data snapshot updated:** 2026-12-18 02:52 UTC
+> **Data snapshot updated:** 2026-12-18 03:50 UTC
 
 ## Statewide daily reservoir conditions
 
