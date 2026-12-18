@@ -133,6 +133,20 @@ class IndividualImportTests(unittest.TestCase):
             self.assertEqual(fetch_and_import_all(self.db, '30-day', stop_event=stop), (1, 0))
         self.assertEqual(len(calls), 1)
 
+    def test_recently_unavailable_feed_is_skipped(self) -> None:
+        import threading
+        self.db.execute(
+            '''INSERT INTO reservoir_daily_import_runs
+               (reservoir_id, started_at_utc, completed_at_utc, source_dataset, source_url, status)
+               VALUES (?, ?, ?, ?, ?, 'unavailable')''',
+            (self.reservoir_id, '2026-12-17T00:00:00+00:00', '2026-12-17T00:00:00+00:00',
+             '30-day', 'https://example.test/b-a-steinhagen-30day.csv'),
+        )
+        self.db.commit()
+        with patch('individual_history.fetch_and_import_reservoir') as fetch:
+            self.assertEqual(fetch_and_import_all(self.db, '30-day'), (0, 0))
+        fetch.assert_not_called()
+
     def test_unknown_reservoir_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "Unknown reservoir_id"):
             import_csv_text(self.db, 9999, SAMPLE, "30-day")
