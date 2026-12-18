@@ -178,17 +178,32 @@ def fetch_and_import(db: sqlite3.Connection, dataset: str, timeout: int = 60) ->
         return 1
 
 
-def show_summary(db: sqlite3.Connection) -> None:
+def show_summary(
+    db: sqlite3.Connection,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> None:
     ensure_schema(db)
+    clauses: list[str] = []
+    params: list[str] = []
+    if start_date:
+        clauses.append("observation_date>=?")
+        params.append(date.fromisoformat(start_date).isoformat())
+    if end_date:
+        clauses.append("observation_date<=?")
+        params.append(date.fromisoformat(end_date).isoformat())
+    where = " WHERE " + " AND ".join(clauses) if clauses else ""
     row = db.execute(
         """SELECT COUNT(*) AS days, MIN(observation_date) AS first_day,
                   MAX(observation_date) AS last_day
-           FROM statewide_daily_observations"""
+           FROM statewide_daily_observations""" + where,
+        params,
     ).fetchone()
     print(f"Daily records: {row['days']}; date range: {row['first_day']} to {row['last_day']}")
     latest = db.execute(
-        """SELECT * FROM statewide_daily_observations
-           ORDER BY observation_date DESC LIMIT 1"""
+        """SELECT * FROM statewide_daily_observations""" + where +
+        " ORDER BY observation_date DESC LIMIT 1",
+        params,
     ).fetchone()
     if latest:
         print(
@@ -265,7 +280,7 @@ def main() -> int:
                 date.fromisoformat(args.end)
             if args.start and args.end and args.start > args.end:
                 parser.error("--start must be on or before --end")
-            show_summary(db)
+            show_summary(db, args.start, args.end)
             if args.chart:
                 return write_statewide_svg(db, args.chart, args.start, args.end)
             return 0
