@@ -113,6 +113,50 @@ The all-reservoir command makes one HTTP request per reservoir and continues
 after individual failures. Run the period-of-record import manually for the
 initial backfill; the scheduler refreshes only the smaller rolling 30-day file.
 
+### Initial historical backfill and routine updates
+
+For a new database, retrieve the full history that TWDB currently publishes
+before relying on the trend reports. The statewide history is one aggregate
+dataset; the individual history import retrieves a separate dataset for each
+reservoir in the local catalog:
+
+```bash
+# Refresh the catalog so all currently known reservoir slugs are available.
+python3 texas_reservoirs.py fetch
+
+# Download the statewide period of record.
+python3 statewide_history.py import --period-of-record
+
+# Download the period of record for every known individual reservoir.
+python3 individual_history.py import --all --period-of-record
+```
+
+The all-reservoir backfill can take a while because it makes one request per
+reservoir. A reservoir may not have a period-of-record feed; unavailable feeds
+are recorded and skipped. The importers are repeatable: importing again updates
+existing reservoir/date rows when TWDB revises historical values rather than
+creating duplicates.
+
+After the initial backfill, refresh the rolling datasets when you want to
+bring the local database up to date manually:
+
+```bash
+# Refresh current instantaneous readings and the reservoir catalog.
+python3 texas_reservoirs.py fetch
+
+# Refresh the latest 30 days of statewide daily history.
+python3 statewide_history.py import --30-day
+
+# Refresh the latest 30 days for all known individual reservoirs.
+python3 individual_history.py import --all --30-day
+```
+
+The scheduler performs these routine updates automatically: instantaneous
+readings and statewide 30-day history are refreshed hourly, while individual
+reservoir 30-day history is refreshed once per day by default. It does not
+repeat the full period-of-record backfill. Use the manual commands above if
+you want to refresh a historical period explicitly.
+
 ## Unified lake and statewide reporting
 
 Once both daily datasets have been imported, compare an individual lake's
@@ -172,13 +216,28 @@ the table marks a rolling average with fewer observations than the full
 window. CSV output contains the daily observations and calculated rolling
 averages. The command reads the local database and does not fetch data.
 
-The report reads the local database only; it does not download data. Import
-the statewide and individual-lake period-of-record datasets first for the
-longest comparison:
+The report reads the local database only; it does not download data. For
+the longest available comparison, first import the statewide and individual
+lake period-of-record datasets. For example, after the all-reservoir backfill
+above, plot the full Cedar Creek history currently stored locally:
 
 ```bash
-python3 statewide_history.py import --period-of-record
-python3 individual_history.py import --reservoir amistad --period-of-record
+python3 unified_report.py trend cedar-creek \
+  --start 1900-01-01 --end 2026-12-17 \
+  --chart charts/cedar-creek-all-history.svg
+```
+
+Replace the end date with the latest date you want included. The early start
+date is simply a way to include all available dates; the actual start of the
+chart is the earliest date TWDB provides for that reservoir. To refresh first,
+run the statewide and individual `--period-of-record` imports again, or use
+the routine 30-day update commands in the preceding section. A shorter recent
+view is also useful:
+
+```bash
+python3 unified_report.py trend cedar-creek --days 90 \
+  --chart charts/cedar-creek-90day.svg
+python3 unified_report.py trend cedar-creek --days 90 --format csv
 ```
 
 ## Automated tests
