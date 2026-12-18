@@ -87,10 +87,17 @@ class ComparisonReportTests(unittest.TestCase):
         self.assertEqual(rows[0]["lake_url_name"], "amistad")
 
     def test_rolling_averages_use_calendar_days_and_skip_nulls(self) -> None:
+        metrics = (
+            "water_level_feet", "lake_storage_acre_feet", "lake_percent_full",
+            "statewide_storage_acre_feet", "statewide_percent_full",
+        )
         rows = [
-            {"observation_date": "2026-01-01", "lake_storage_acre_feet": 100.0},
-            {"observation_date": "2026-01-02", "lake_storage_acre_feet": None},
-            {"observation_date": "2026-01-04", "lake_storage_acre_feet": 160.0},
+            {"observation_date": day, **{key: value if key == "lake_storage_acre_feet" else None for key in metrics}}
+            for day, value in (
+                ("2026-01-01", 100.0),
+                ("2026-01-02", None),
+                ("2026-01-04", 160.0),
+            )
         ]
         result = add_rolling_averages(rows, windows=(3,))
         self.assertAlmostEqual(result[-1]["lake_storage_acre_feet_3d_avg"], 160.0)
