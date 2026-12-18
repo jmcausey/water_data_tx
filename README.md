@@ -141,6 +141,30 @@ spreadsheet work, select CSV output:
 python3 unified_report.py compare amistad --start 2020-01-01 --limit 0 --format csv
 ```
 
+
+
+### Trend analysis
+
+The `trend` command summarizes a selected period, compares its storage
+movement with the preceding equal-length period, and adds trailing 7-day and
+30-day calendar averages:
+
+```bash
+python3 unified_report.py trend cedar-creek
+python3 unified_report.py trend amistad --days 90
+python3 unified_report.py trend cedar-creek --start 2026-01-01 --end 2026-12-17
+python3 unified_report.py trend cedar-creek --days 90 --format csv
+```
+
+By default, the report covers the latest 30 calendar days available for the
+reservoir. Specify either `--days` or both `--start` and `--end` for a
+custom period. The report also examines the immediately preceding period of
+the same calendar length. Rolling averages use trailing calendar-day windows;
+missing dates and NULL measurements are not treated as zero. An asterisk in
+the table marks a rolling average with fewer observations than the full
+window. CSV output contains the daily observations and calculated rolling
+averages. The command reads the local database and does not fetch data.
+
 The report reads the local database only; it does not download data. Import
 the statewide and individual-lake period-of-record datasets first for the
 longest comparison:
