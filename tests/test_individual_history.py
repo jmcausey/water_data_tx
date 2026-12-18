@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import sqlite3
 import unittest
+from io import BytesIO
+from urllib.error import HTTPError
+from unittest.mock import patch
 
-from individual_history import import_csv_text, parse_rows, source_url
+from individual_history import (SourceUnavailableError, download_csv, fetch_and_import_all, import_csv_text, parse_rows, source_url)
 from texas_reservoirs import SCHEMA as CORE_SCHEMA
 
 SAMPLE = """# TWDB daily average data
@@ -36,6 +39,22 @@ class IndividualParseTests(unittest.TestCase):
         invalid = SAMPLE.replace("83.03,,69568", "not-a-number,,69568")
         with self.assertRaisesRegex(RuntimeError, "Invalid individual-reservoir"):
             parse_rows(invalid)
+
+    def test_retries_temporary_http_500_then_succeeds(self) -> None:
+        error = HTTPError('https://example.test/feed.csv', 500, 'server error', {}, None)
+        response = BytesIO(SAMPLE.encode())
+        with patch('individual_history.urlopen', side_effect=[error, response]), patch('individual_history.time.sleep') as sleep:
+            result = download_csv('cedar-creek', '30-day', max_attempts=3)
+        self.assertIn('2026-12-07', result)
+        sleep.assert_called_once_with(2.0)
+
+    def test_http_404_is_unavailable_without_retry(self) -> None:
+        error = HTTPError('https://example.test/feed.csv', 404, 'not found', {}, None)
+        with patch('individual_history.urlopen', side_effect=error) as request, patch('individual_history.time.sleep') as sleep:
+            with self.assertRaises(SourceUnavailableError):
+                download_csv('bois-d-arc', '30-day')
+        request.assert_called_once()
+        sleep.assert_not_called()
 
     def test_builds_dataset_urls(self) -> None:
         self.assertEqual(
@@ -93,6 +112,26 @@ class IndividualImportTests(unittest.TestCase):
             self.db.execute("SELECT COUNT(*) FROM reservoir_daily_observations").fetchone()[0],
             2,
         )
+
+    def test_all_import_stops_between_reservoirs(self) -> None:
+        self.db.execute(
+            '''INSERT INTO reservoirs (source_name, lake_url_name, first_seen_utc, last_seen_utc)
+               VALUES (?, ?, ?, ?)''',
+            ('Cedar Creek Lake', 'cedar-creek', '2026-01-01', '2026-01-01'),
+        )
+        self.db.commit()
+        import threading
+        stop = threading.Event()
+        calls = []
+
+        def import_one(db, reservoir_id, slug, dataset, timeout):
+            calls.append(slug)
+            stop.set()
+            return 0
+
+        with patch('individual_history.fetch_and_import_reservoir', side_effect=import_one):
+            self.assertEqual(fetch_and_import_all(self.db, '30-day', stop_event=stop), (1, 0))
+        self.assertEqual(len(calls), 1)
 
     def test_unknown_reservoir_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "Unknown reservoir_id"):
