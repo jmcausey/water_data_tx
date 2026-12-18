@@ -19,7 +19,7 @@ STOP = threading.Event()
 
 
 def request_stop(signum: int, _frame: object) -> None:
-    LOG.info("Received signal %s; stopping after the current cycle.", signum)
+    LOG.info("Received signal %s; stopping after the current reservoir import.", signum)
     STOP.set()
 
 
@@ -83,12 +83,12 @@ def run_scheduler(
             LOG.exception("Unexpected error during statewide daily history refresh.")
 
         if time.monotonic() >= next_reservoir_history:
-            LOG.info("Starting daily individual-reservoir history refresh.")
+            LOG.info("Starting daily individual-reservoir history refresh (stop is checked between reservoirs).")
             try:
                 db = connect_db(db_path)
                 try:
                     succeeded, failed = fetch_individual_history(
-                        db, "30-day", history_timeout
+                        db, "30-day", history_timeout, stop_event=STOP
                     )
                 finally:
                     db.close()
