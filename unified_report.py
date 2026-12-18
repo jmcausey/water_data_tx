@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import html
+import math
 import sqlite3
 import sys
 from datetime import date, timedelta
@@ -292,6 +294,160 @@ def print_trend_report(
         )
 
 
+
+def write_trend_svg(
+    name: str, rows: list[dict[str, object]], output: Path
+) -> None:
+    """Write a standalone SVG with lake storage, statewide storage, and level panels."""
+    if not rows:
+        raise ValueError("Cannot create a trend chart without observations")
+
+    width, height = 1100, 930
+    left, right = 105, 1040
+    panel_height, panel_gap, top = 205, 55, 125
+    dates = [str(row["observation_date"]) for row in rows]
+    escaped_name = html.escape(name)
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}" role="img" '
+        f'aria-labelledby="chart-title chart-description">',
+        '<title id="chart-title">' + escaped_name + ' reservoir trends</title>',
+        '<desc id="chart-description">Daily lake storage and rolling averages, '
+        'statewide storage and rolling average, and lake water level.</desc>',
+        '<rect width="100%" height="100%" fill="#ffffff"/>',
+        f'<text x="{left}" y="48" font-family="sans-serif" font-size="27" '
+        f'font-weight="bold" fill="#172033">{escaped_name} reservoir trends</text>',
+        f'<text x="{left}" y="78" font-family="sans-serif" font-size="15" '
+        f'fill="#526071">{dates[0]} through {dates[-1]} · {len(rows)} observations</text>',
+    ]
+
+    panels = [
+        ("Lake storage (acre-ft)", [
+            ("Daily", "lake_storage_acre_feet", "#2563eb"),
+            ("7-day average", "lake_storage_acre_feet_7d_avg", "#ea580c"),
+            ("30-day average", "lake_storage_acre_feet_30d_avg", "#16a34a"),
+        ]),
+        ("Statewide reservoir storage (acre-ft)", [
+            ("Daily", "statewide_storage_acre_feet", "#2563eb"),
+            ("7-day average", "statewide_storage_acre_feet_7d_avg", "#ea580c"),
+        ]),
+        ("Lake water level (ft)", [
+            ("Daily", "water_level_feet", "#7c3aed"),
+        ]),
+    ]
+
+    def y_label(value: float, key: str) -> str:
+        return f"{value:,.0f}" if "storage" in key else f"{value:,.2f}"
+
+    for panel_index, (panel_title, series) in enumerate(panels):
+        y_top = top + panel_index * (panel_height + panel_gap)
+        y_bottom = y_top + panel_height
+        plot_top, plot_bottom = y_top + 28, y_bottom - 35
+        values = [
+            float(row[key])
+            for _, key, _ in series
+            for row in rows
+            if row.get(key) is not None
+        ]
+        parts.append(
+            f'<text x="{left}" y="{y_top}" font-family="sans-serif" '
+            f'font-size="19" font-weight="bold" fill="#172033">'
+            f'{html.escape(panel_title)}</text>'
+        )
+        if not values:
+            parts.append(
+                f'<text x="{left}" y="{plot_top + 35}" font-family="sans-serif" '
+                f'font-size="14" fill="#64748b">No measurements available</text>'
+            )
+            continue
+
+        low, high = min(values), max(values)
+        spread = high - low
+        padding = spread * 0.10 if spread else max(abs(high) * 0.02, 1.0)
+        low, high = low - padding, high + padding
+        if len(rows) == 1:
+            x_positions = [left + (right - left) / 2]
+        else:
+            x_positions = [
+                left + i * (right - left) / (len(rows) - 1)
+                for i in range(len(rows))
+            ]
+
+        for tick in range(5):
+            value = high - tick * (high - low) / 4
+            y = plot_top + tick * (plot_bottom - plot_top) / 4
+            parts.append(
+                f'<line x1="{left}" y1="{y:.1f}" x2="{right}" y2="{y:.1f}" '
+                'stroke="#e2e8f0" stroke-width="1"/>'
+            )
+            parts.append(
+                f'<text x="{left - 12}" y="{y + 5:.1f}" text-anchor="end" '
+                f'font-family="sans-serif" font-size="12" fill="#475569">'
+                f'{y_label(value, series[0][1])}</text>'
+            )
+
+        for label_index in sorted(set(
+            round(i * (len(rows) - 1) / min(4, max(1, len(rows) - 1)))
+            for i in range(min(5, len(rows)))
+        )):
+            x = x_positions[label_index]
+            parts.append(
+                f'<text x="{x:.1f}" y="{plot_bottom + 24}" text-anchor="middle" '
+                f'font-family="sans-serif" font-size="12" fill="#475569">'
+                f'{html.escape(dates[label_index])}</text>'
+            )
+
+        for label, key, color in series:
+            points: list[str] = []
+            segments: list[str] = []
+            for x, row in zip(x_positions, rows):
+                raw = row.get(key)
+                if raw is None:
+                    if points:
+                        segments.append(" ".join(points))
+                        points = []
+                    continue
+                value = float(raw)
+                y = plot_bottom - (value - low) * (plot_bottom - plot_top) / (high - low)
+                points.append(f"{x:.1f},{y:.1f}")
+            if points:
+                segments.append(" ".join(points))
+            for segment in segments:
+                if len(segment.split()) >= 2:
+                    parts.append(
+                        f'<polyline points="{segment}" fill="none" stroke="{color}" '
+                        'stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>'
+                    )
+                else:
+                    x_text, y_text = segment.split(",")
+                    parts.append(
+                        f'<circle cx="{x_text}" cy="{y_text}" r="3.2" fill="{color}"/>'
+                    )
+
+        legend_x = left
+        legend_y = y_bottom + 18
+        for label, _key, color in series:
+            parts.append(
+                f'<line x1="{legend_x}" y1="{legend_y - 4}" '
+                f'x2="{legend_x + 24}" y2="{legend_y - 4}" '
+                f'stroke="{color}" stroke-width="3"/>'
+            )
+            parts.append(
+                f'<text x="{legend_x + 31}" y="{legend_y}" '
+                f'font-family="sans-serif" font-size="12" fill="#334155">'
+                f'{html.escape(label)}</text>'
+            )
+            legend_x += 145 if len(label) < 10 else 190
+
+    parts.append(
+        '<text x="105" y="910" font-family="sans-serif" font-size="11" '
+        'fill="#64748b">Source: locally stored TWDB daily observations. '
+        'Rolling averages use available trailing calendar-day observations.</text>'
+    )
+    parts.append("</svg>")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text("\n".join(parts) + "\n", encoding="utf-8")
+
 def write_csv(rows: list[sqlite3.Row] | list[dict[str, object]]) -> None:
     if not rows:
         return
@@ -318,6 +474,7 @@ def main() -> int:
     trend.add_argument("--start", help="first date inclusive (YYYY-MM-DD)")
     trend.add_argument("--end", help="last date inclusive (YYYY-MM-DD)")
     trend.add_argument("--format", choices=("table", "csv"), default="table")
+    trend.add_argument("--chart", type=Path, help="also write a standalone SVG trend chart to this path")
     search = sub.add_parser("search", help="search the local reservoir catalog by partial name or slug")
     search.add_argument("term", help="part of a lake name or TWDB URL slug")
     args = parser.parse_args()
@@ -342,6 +499,9 @@ def main() -> int:
                 name, current, previous = build_trend_report(
                     db, args.reservoir, args.days, args.start, args.end
                 )
+                if args.chart:
+                    write_trend_svg(name, current, args.chart)
+                    print(f"SVG chart written to {args.chart}")
                 if args.format == "csv":
                     write_csv(current)
                 else:
