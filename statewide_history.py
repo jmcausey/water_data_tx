@@ -9,6 +9,8 @@ import sqlite3
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
+
+from charting import write_svg_chart
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -176,17 +178,32 @@ def fetch_and_import(db: sqlite3.Connection, dataset: str, timeout: int = 60) ->
         return 1
 
 
-def show_summary(db: sqlite3.Connection) -> None:
+def show_summary(
+    db: sqlite3.Connection,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> None:
     ensure_schema(db)
+    clauses: list[str] = []
+    params: list[str] = []
+    if start_date:
+        clauses.append("observation_date>=?")
+        params.append(date.fromisoformat(start_date).isoformat())
+    if end_date:
+        clauses.append("observation_date<=?")
+        params.append(date.fromisoformat(end_date).isoformat())
+    where = " WHERE " + " AND ".join(clauses) if clauses else ""
     row = db.execute(
         """SELECT COUNT(*) AS days, MIN(observation_date) AS first_day,
                   MAX(observation_date) AS last_day
-           FROM statewide_daily_observations"""
+           FROM statewide_daily_observations""" + where,
+        params,
     ).fetchone()
     print(f"Daily records: {row['days']}; date range: {row['first_day']} to {row['last_day']}")
     latest = db.execute(
-        """SELECT * FROM statewide_daily_observations
-           ORDER BY observation_date DESC LIMIT 1"""
+        """SELECT * FROM statewide_daily_observations""" + where +
+        " ORDER BY observation_date DESC LIMIT 1",
+        params,
     ).fetchone()
     if latest:
         print(
@@ -195,6 +212,48 @@ def show_summary(db: sqlite3.Connection) -> None:
             f"storage {latest['reservoir_storage_acre_feet']:,} acre-ft | "
             f"conservation {latest['conservation_storage_acre_feet']:,} acre-ft"
         )
+
+
+def write_statewide_svg(db: sqlite3.Connection, output: Path,
+                       start_date: str | None = None,
+                       end_date: str | None = None) -> int:
+    """Plot statewide storage, conservation storage, and percent full."""
+    ensure_schema(db)
+    clauses: list[str] = []
+    params: list[str] = []
+    if start_date:
+        clauses.append("observation_date>=?")
+        params.append(date.fromisoformat(start_date).isoformat())
+    if end_date:
+        clauses.append("observation_date<=?")
+        params.append(date.fromisoformat(end_date).isoformat())
+    where = " WHERE " + " AND ".join(clauses) if clauses else ""
+    rows = db.execute(
+        "SELECT observation_date, reservoir_storage_acre_feet, "
+        "conservation_storage_acre_feet, percent_full "
+        "FROM statewide_daily_observations" + where +
+        " ORDER BY observation_date",
+        params,
+    ).fetchall()
+    if not rows:
+        print("No statewide daily observations match the requested date range.", file=sys.stderr)
+        return 1
+    write_svg_chart(
+        "Texas statewide reservoir conditions",
+        rows,
+        [
+            ("Statewide storage (acre-ft)", [
+                ("Total storage", "reservoir_storage_acre_feet", "#2563eb"),
+                ("Conservation storage", "conservation_storage_acre_feet", "#16a34a"),
+            ]),
+            ("Statewide percent full", [
+                ("Percent full", "percent_full", "#7c3aed"),
+            ]),
+        ],
+        output,
+    )
+    print(f"SVG chart written to {output}")
+    return 0
 
 
 def main() -> int:
@@ -207,12 +266,23 @@ def main() -> int:
     choices.add_argument("--one-year", action="store_true")
     choices.add_argument("--30-day", action="store_true")
     imp.add_argument("--timeout", type=int, default=60)
-    sub.add_parser("summary", help="show the imported statewide daily date range")
+    summary = sub.add_parser("summary", help="show the imported statewide daily date range")
+    summary.add_argument("--start", help="first date inclusive (YYYY-MM-DD)")
+    summary.add_argument("--end", help="last date inclusive (YYYY-MM-DD)")
+    summary.add_argument("--chart", type=Path, help="write a statewide SVG chart")
     args = parser.parse_args()
 
     with connect_db(args.db) as db:
         if args.command == "summary":
-            show_summary(db)
+            if args.start:
+                date.fromisoformat(args.start)
+            if args.end:
+                date.fromisoformat(args.end)
+            if args.start and args.end and args.start > args.end:
+                parser.error("--start must be on or before --end")
+            show_summary(db, args.start, args.end)
+            if args.chart:
+                return write_statewide_svg(db, args.chart, args.start, args.end)
             return 0
         dataset = (
             "period-of-record" if args.period_of_record else

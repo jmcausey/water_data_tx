@@ -214,6 +214,15 @@ python3 statewide_history.py import --30-day
 python3 statewide_history.py summary
 ```
 
+Create a statewide SVG showing total storage, conservation storage, and
+percent full. The optional date bounds apply to both the summary and chart:
+
+```bash
+python3 statewide_history.py summary --chart charts/statewide.svg
+python3 statewide_history.py summary --start 2000-01-01 --end 2026-12-17 \
+  --chart charts/statewide-2000-present.svg
+```
+
 Rows are stored in `statewide_daily_observations`, keyed by date. Re-imports
 update existing dates if TWDB revises a value. Attempts are logged in
 `statewide_import_runs`. The hourly scheduler refreshes the rolling 30-day
@@ -247,7 +256,15 @@ To import a single reservoir, use its TWDB URL slug:
 python3 individual_history.py import --reservoir b-a-steinhagen --30-day
 python3 individual_history.py import --reservoir amistad --period-of-record
 python3 individual_history.py history --reservoir b-a-steinhagen --limit 30
+python3 individual_history.py history --reservoir cedar-creek --chart charts/cedar-creek.svg
+python3 individual_history.py history --reservoir amistad --start 2000-01-01 \
+  --end 2026-12-17 --limit 0 --chart charts/amistad-history.svg
 ```
+
+The history command can chart storage and conservation storage, water level,
+surface area, and percent full in separate panels. Use `--limit 0` to include
+all stored rows in the selected date range; otherwise it defaults to the newest
+30 observations. Missing measurements appear as gaps.
 
 The importer associates data with the existing `reservoirs` row by its
 `lake_url_name` slug. It does not create unknown reservoirs or associate
@@ -330,9 +347,14 @@ spreadsheet work, select CSV output:
 
 ```bash
 python3 unified_report.py compare amistad --start 2020-01-01 --limit 0 --format csv
+python3 unified_report.py compare cedar-creek --start 2000-01-01 --limit 0 \
+  --chart charts/cedar-creek-comparison.svg
 ```
 
-
+Add `--chart PATH` to `compare` to graph lake and statewide storage,
+lake and statewide percent full, water level, and the lake's share of
+statewide storage. The default 30-row comparison limit also applies to the
+chart; use `--limit 0` to chart every matching date.
 
 ### Trend analysis
 
@@ -348,9 +370,10 @@ python3 unified_report.py trend cedar-creek --days 90 --format csv
 python3 unified_report.py trend cedar-creek --days 90 --chart charts/cedar-creek.svg
 ```
 
-The optional `--chart PATH` writes a standalone SVG with three panels:
+The optional `--chart PATH` writes a standalone SVG with five panels:
 lake storage and its 7-/30-day averages, statewide storage and its 7-day
-average, and lake water level. Open the SVG in a web browser or image viewer.
+average, lake water level, lake versus statewide percent full, and the lake's
+share of statewide storage. Open the SVG in a web browser or image viewer.
 The chart can be generated alongside either the terminal report or CSV output.
 The date-range options apply to the chart as well.
 

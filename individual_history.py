@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 
 from texas_reservoirs import DEFAULT_DB, USER_AGENT, connect_db
 from reservoir_catalog import sync_catalog
+from charting import write_svg_chart
 
 BASE_URL = "https://www.waterdatafortexas.org/reservoirs/individual"
 DATASETS = {
@@ -355,7 +356,11 @@ def main() -> int:
 
     history = sub.add_parser("history", help="show stored daily observations for one reservoir")
     history.add_argument("--reservoir", required=True, help="TWDB URL slug")
-    history.add_argument("--limit", type=int, default=30)
+    history.add_argument("--limit", type=int, default=30,
+                         help="maximum newest rows (default: 30; use 0 for all)")
+    history.add_argument("--start", help="first date inclusive (YYYY-MM-DD)")
+    history.add_argument("--end", help="last date inclusive (YYYY-MM-DD)")
+    history.add_argument("--chart", type=Path, help="write an individual-reservoir SVG chart")
 
     args = parser.parse_args()
 
@@ -370,17 +375,35 @@ def main() -> int:
             if not reservoir:
                 print(f"Reservoir slug not found: {args.reservoir!r}", file=sys.stderr)
                 return 1
-            rows = db.execute(
-                """SELECT observation_date, water_level_feet, surface_area_acres,
-                          reservoir_storage_acre_feet, conservation_storage_acre_feet,
-                          percent_full
-                   FROM reservoir_daily_observations
-                   WHERE reservoir_id=? ORDER BY observation_date DESC LIMIT ?""",
-                (reservoir["reservoir_id"], max(1, args.limit)),
-            ).fetchall()
-            print(f"{reservoir['source_name']} daily history (newest first)")
+            try:
+                if args.start:
+                    date.fromisoformat(args.start)
+                if args.end:
+                    date.fromisoformat(args.end)
+                if args.start and args.end and args.start > args.end:
+                    raise ValueError("--start must be on or before --end")
+            except ValueError as exc:
+                parser.error(str(exc))
+            clauses = ["reservoir_id=?"]
+            params: list[object] = [reservoir["reservoir_id"]]
+            if args.start:
+                clauses.append("observation_date>=?")
+                params.append(args.start)
+            if args.end:
+                clauses.append("observation_date<=?")
+                params.append(args.end)
+            sql = """SELECT observation_date, water_level_feet, surface_area_acres,
+                            reservoir_storage_acre_feet, conservation_storage_acre_feet,
+                            percent_full
+                     FROM reservoir_daily_observations WHERE """ + " AND ".join(clauses)
+            sql += " ORDER BY observation_date DESC"
+            if args.limit:
+                sql += " LIMIT ?"
+                params.append(max(1, args.limit))
+            rows = list(reversed(db.execute(sql, params).fetchall()))
+            print(f"{reservoir['source_name']} daily history")
             print("Date        Level(ft)  Area(ac)  Storage(ac-ft)  Conservation(ac-ft)  Full(%)")
-            for row in rows:
+            for row in reversed(rows):
                 print(
                     f"{row['observation_date']}  "
                     f"{row['water_level_feet'] if row['water_level_feet'] is not None else '-':>9}  "
@@ -390,7 +413,30 @@ def main() -> int:
                     f"{row['percent_full'] if row['percent_full'] is not None else '-':>7}"
                 )
             if not rows:
-                print("No daily observations stored yet.")
+                print("No daily observations match the requested date range.")
+                return 1 if args.chart else 0
+            if args.chart:
+                write_svg_chart(
+                    f"{reservoir['source_name']} daily reservoir history",
+                    rows,
+                    [
+                        ("Reservoir storage (acre-ft)", [
+                            ("Total storage", "reservoir_storage_acre_feet", "#2563eb"),
+                            ("Conservation storage", "conservation_storage_acre_feet", "#16a34a"),
+                        ]),
+                        ("Water level (ft)", [
+                            ("Water level", "water_level_feet", "#7c3aed"),
+                        ]),
+                        ("Surface area (acres)", [
+                            ("Surface area", "surface_area_acres", "#ea580c"),
+                        ]),
+                        ("Percent full", [
+                            ("Percent full", "percent_full", "#0891b2"),
+                        ]),
+                    ],
+                    args.chart,
+                )
+                print(f"SVG chart written to {args.chart}")
             return 0
 
         # Refresh catalog metadata independently before resolving or enumerating lakes.
