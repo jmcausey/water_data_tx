@@ -7,7 +7,7 @@ import unittest
 from individual_history import SCHEMA as INDIVIDUAL_SCHEMA
 from statewide_history import SCHEMA as STATEWIDE_SCHEMA
 from texas_reservoirs import SCHEMA as CORE_SCHEMA
-from unified_report import comparison_rows, resolve_reservoir, search_reservoirs
+from unified_report import (\n    add_rolling_averages, build_trend_report, comparison_rows,\n    resolve_reservoir, search_reservoirs,\n)
 
 
 class ComparisonReportTests(unittest.TestCase):
@@ -85,6 +85,26 @@ class ComparisonReportTests(unittest.TestCase):
         rows = search_reservoirs(self.db, "mist")
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["lake_url_name"], "amistad")
+
+    def test_rolling_averages_use_calendar_days_and_skip_nulls(self) -> None:
+        rows = [
+            {"observation_date": "2026-01-01", "lake_storage_acre_feet": 100.0},
+            {"observation_date": "2026-01-02", "lake_storage_acre_feet": None},
+            {"observation_date": "2026-01-04", "lake_storage_acre_feet": 160.0},
+        ]
+        result = add_rolling_averages(rows, windows=(3,))
+        self.assertAlmostEqual(result[-1]["lake_storage_acre_feet_3d_avg"], 160.0)
+        self.assertEqual(result[-1]["lake_storage_acre_feet_3d_count"], 1)
+
+    def test_trend_report_returns_requested_period_and_prior_period(self) -> None:
+        name, current, previous = build_trend_report(
+            self.db, "Amistad", start_date="2026-01-02", end_date="2026-01-02"
+        )
+        self.assertEqual(name, "Amistad")
+        self.assertEqual(len(current), 1)
+        self.assertEqual(current[0]["lake_storage_acre_feet"], 1010000.0)
+        self.assertEqual(len(previous), 1)
+        self.assertEqual(previous[0]["observation_date"], "2026-01-01")
 
     def test_unknown_reservoir_raises(self) -> None:
         with self.assertRaisesRegex(ValueError, "No reservoir matches"):
