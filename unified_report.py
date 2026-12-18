@@ -186,16 +186,15 @@ def _period_delta(
     current: list[dict[str, object]],
     previous: list[dict[str, object]],
     key: str,
-) -> tuple[float | None, float | None]:
+) -> tuple[float | None, float | None, float | None]:
     current_values = [r[key] for r in current if r[key] is not None]
     previous_values = [r[key] for r in previous if r[key] is not None]
     if not current_values or not previous_values:
-        return None, None
+        return None, None, None
     current_change = float(current_values[-1]) - float(current_values[0])
     previous_change = float(previous_values[-1]) - float(previous_values[0])
     difference = current_change - previous_change
-    pct = None if previous_change == 0 else 100.0 * difference / abs(previous_change)
-    return difference, pct
+    return current_change, previous_change, difference
 
 
 def build_trend_report(
@@ -260,14 +259,20 @@ def print_trend_report(
         a, b = first[key], last[key]
         delta = None if a is None or b is None else float(b) - float(a)
         print(f"  {label}: {fmt(delta, digits)}")
-    print("\nChange versus preceding equal-length period:")
+    print("\nStorage movement versus preceding equal-length period:")
     for label, key in (
-        ("Lake storage change", "lake_storage_acre_feet"),
-        ("Statewide storage change", "statewide_storage_acre_feet"),
+        ("Lake storage", "lake_storage_acre_feet"),
+        ("Statewide storage", "statewide_storage_acre_feet"),
     ):
-        difference, pct = _period_delta(current, previous, key)
-        suffix = "" if pct is None else f" ({pct:+.1f}% vs prior change magnitude)"
-        print(f"  {label}: {fmt(difference, 0)} acre-ft{suffix}")
+        current_change, previous_change, difference = _period_delta(current, previous, key)
+        print(f"  {label} change in current period: {fmt(current_change, 0)} acre-ft")
+        print(f"  {label} change in previous period: {fmt(previous_change, 0)} acre-ft")
+        pct = (
+            None if difference is None or previous_change in (None, 0)
+            else 100.0 * difference / abs(previous_change)
+        )
+        suffix = "" if pct is None else f" ({pct:+.1f}% of prior change magnitude)"
+        print(f"  Difference between period changes: {fmt(difference, 0)} acre-ft{suffix}")
     print("\nDaily trend (averages use trailing calendar days; * means fewer than window days available):")
     print("Date        Lake storage   7d avg       30d avg      Lake level  State storage   State 7d avg")
     for row in current:
