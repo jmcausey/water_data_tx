@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import csv
 import html
-import math
 import sqlite3
 import sys
 from datetime import date, timedelta
