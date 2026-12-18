@@ -7,6 +7,8 @@ import csv
 import io
 import sqlite3
 import sys
+import threading
+import time
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -176,14 +178,58 @@ def import_csv_text(
     return len(rows), inserted, updated
 
 
-def download_csv(slug: str, dataset: str, timeout: int = 60) -> str:
+class SourceUnavailableError(RuntimeError):
+    """Raised when TWDB confirms that an individual-history URL does not exist."""
+
+
+def download_csv(
+    slug: str,
+    dataset: str,
+    timeout: int = 60,
+    max_attempts: int = 3,
+    retry_delay: float = 2.0,
+) -> str:
+    """Download a CSV, retrying transient server/network errors with backoff."""
+    if max_attempts < 1:
+        raise ValueError("max_attempts must be at least one")
+    if retry_delay < 0:
+        raise ValueError("retry_delay cannot be negative")
+
     url = source_url(slug, dataset)
     request = Request(url, headers={"Accept": "text/csv", "User-Agent": USER_AGENT})
-    try:
-        with urlopen(request, timeout=timeout) as response:
-            return response.read().decode("utf-8-sig")
-    except (HTTPError, URLError, TimeoutError, UnicodeDecodeError) as exc:
-        raise RuntimeError(f"Unable to download {url}: {exc}") from exc
+    for attempt in range(1, max_attempts + 1):
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                return response.read().decode("utf-8-sig")
+        except HTTPError as exc:
+            if exc.code == 404:
+                raise SourceUnavailableError(
+                    f"TWDB has no individual-history feed for {slug} (HTTP 404): {url}"
+                ) from exc
+            retryable = exc.code == 429 or 500 <= exc.code <= 599
+            if not retryable or attempt == max_attempts:
+                raise RuntimeError(
+                    f"Unable to download {url} after {attempt} attempt(s): HTTP {exc.code}"
+                ) from exc
+            reason = f"HTTP {exc.code}"
+        except (URLError, TimeoutError, OSError) as exc:
+            if attempt == max_attempts:
+                raise RuntimeError(
+                    f"Unable to download {url} after {attempt} attempt(s): {exc}"
+                ) from exc
+            reason = str(exc)
+        except UnicodeDecodeError as exc:
+            raise RuntimeError(f"Unable to decode CSV from {url}: {exc}") from exc
+
+        delay = retry_delay * (2 ** (attempt - 1))
+        print(
+            f"{slug}: transient download error ({reason}); "
+            f"retrying in {delay:g}s ({attempt}/{max_attempts}).",
+            file=sys.stderr,
+        )
+        time.sleep(delay)
+
+    raise RuntimeError(f"Unable to download {url}")
 
 
 def fetch_and_import_reservoir(
@@ -218,6 +264,15 @@ def fetch_and_import_reservoir(
             f"{slug}: {read} daily rows; {inserted} inserted; {updated} refreshed."
         )
         return 0
+    except SourceUnavailableError as exc:
+        with db:
+            db.execute(
+                """UPDATE reservoir_daily_import_runs SET completed_at_utc=?,
+                   status='unavailable', error=? WHERE import_id=?""",
+                (utc_now(), str(exc), import_id),
+            )
+        print(f"{slug}: history unavailable; {exc}", file=sys.stderr)
+        return 1
     except Exception as exc:
         with db:
             db.execute(
@@ -230,7 +285,10 @@ def fetch_and_import_reservoir(
 
 
 def fetch_and_import_all(
-    db: sqlite3.Connection, dataset: str, timeout: int = 60
+    db: sqlite3.Connection,
+    dataset: str,
+    timeout: int = 60,
+    stop_event: threading.Event | None = None,
 ) -> tuple[int, int]:
     ensure_schema(db)
     reservoirs = db.execute(
@@ -243,6 +301,13 @@ def fetch_and_import_all(
 
     succeeded = failed = 0
     for reservoir in reservoirs:
+        if stop_event is not None and stop_event.is_set():
+            print(
+                "Individual daily history refresh stopped between reservoirs "
+                f"({succeeded} succeeded; {failed} failed; "
+                f"{len(reservoirs) - succeeded - failed} not attempted)."
+            )
+            break
         result = fetch_and_import_reservoir(
             db, reservoir["reservoir_id"], reservoir["lake_url_name"],
             dataset, timeout,
@@ -251,7 +316,8 @@ def fetch_and_import_all(
             succeeded += 1
         else:
             failed += 1
-    print(f"Individual daily history: {succeeded} succeeded; {failed} failed.")
+    else:
+        print(f"Individual daily history: {succeeded} succeeded; {failed} failed.")
     return succeeded, failed
 
 
