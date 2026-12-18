@@ -154,7 +154,14 @@ python3 unified_report.py trend cedar-creek
 python3 unified_report.py trend amistad --days 90
 python3 unified_report.py trend cedar-creek --start 2026-01-01 --end 2026-12-17
 python3 unified_report.py trend cedar-creek --days 90 --format csv
+python3 unified_report.py trend cedar-creek --days 90 --chart charts/cedar-creek.svg
 ```
+
+The optional `--chart PATH` writes a standalone SVG with three panels:
+lake storage and its 7-/30-day averages, statewide storage and its 7-day
+average, and lake water level. Open the SVG in a web browser or image viewer.
+The chart can be generated alongside either the terminal report or CSV output.
+The date-range options apply to the chart as well.
 
 By default, the report covers the latest 30 calendar days available for the
 reservoir. Specify either `--days` or both `--start` and `--end` for a
