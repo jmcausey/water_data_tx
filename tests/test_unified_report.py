@@ -11,6 +11,11 @@ from unified_report import (
     add_rolling_averages, build_trend_report, comparison_rows,
     resolve_reservoir, search_reservoirs,
 )
+
+
+class ComparisonReportTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.db = sqlite3.connect(":memory:")
         self.db.row_factory = sqlite3.Row
         self.db.executescript(CORE_SCHEMA)
         self.db.executescript(INDIVIDUAL_SCHEMA)
@@ -90,7 +95,10 @@ from unified_report import (
             "statewide_storage_acre_feet", "statewide_percent_full",
         )
         rows = [
-            {"observation_date": day, **{key: value if key == "lake_storage_acre_feet" else None for key in metrics}}
+            {"observation_date": day, **{
+                key: value if key == "lake_storage_acre_feet" else None
+                for key in metrics
+            }}
             for day, value in (
                 ("2026-01-01", 100.0),
                 ("2026-01-02", None),
