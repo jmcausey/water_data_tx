@@ -9,7 +9,7 @@ import sqlite3
 import sys
 import threading
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -299,7 +299,8 @@ def fetch_and_import_all(
               file=sys.stderr)
         return 0, 1
 
-    succeeded = failed = 0
+    succeeded = failed = skipped_unavailable = 0
+    unavailable_cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat(timespec="seconds")
     for reservoir in reservoirs:
         if stop_event is not None and stop_event.is_set():
             print(
@@ -308,6 +309,20 @@ def fetch_and_import_all(
                 f"{len(reservoirs) - succeeded - failed} not attempted)."
             )
             break
+        recent_unavailable = db.execute(
+            """SELECT 1 FROM reservoir_daily_import_runs
+               WHERE reservoir_id=? AND source_dataset=? AND status='unavailable'
+                 AND completed_at_utc >= ?
+               ORDER BY completed_at_utc DESC LIMIT 1""",
+            (reservoir["reservoir_id"], dataset, unavailable_cutoff),
+        ).fetchone()
+        if recent_unavailable:
+            skipped_unavailable += 1
+            print(
+                f"{reservoir['lake_url_name']}: skipped; source returned HTTP 404 "
+                "within the last 7 days."
+            )
+            continue
         result = fetch_and_import_reservoir(
             db, reservoir["reservoir_id"], reservoir["lake_url_name"],
             dataset, timeout,
@@ -317,7 +332,10 @@ def fetch_and_import_all(
         else:
             failed += 1
     else:
-        print(f"Individual daily history: {succeeded} succeeded; {failed} failed.")
+        print(
+            f"Individual daily history: {succeeded} succeeded; {failed} failed; "
+            f"{skipped_unavailable} unavailable feeds skipped."
+        )
     return succeeded, failed
 
 
